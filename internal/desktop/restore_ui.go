@@ -113,7 +113,7 @@ func (a *app) acceptRestoredState(next *restorableState) {
 	a.savedWrong = false
 	a.exportOpen = false
 	a.notice = ""
-	a.importOpen = false
+	a.closeImport()
 	a.deleteOpen = false
 	a.examSetupOpen = false
 	a.historyOpen = false

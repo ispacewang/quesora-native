@@ -243,6 +243,22 @@ func TestUploadUIEndToEnd(t *testing.T) {
 	click(t, tt, "上传题库")
 	click(t, tt, "选择题库文件")
 	pump()
+	if qs, err := a.store.LoadQuestions(); err != nil || len(qs) != 0 || !tt.HasText("导入预览") {
+		t.Fatalf("the preview must appear before any database write: %v, %d questions", err, len(qs))
+	}
+	narrow := ui.NewTester(a.view, 800, 500)
+	if r, ok := narrow.Find("确认导入"); !ok || r.H <= 0 || r.Y < 0 || r.Y+r.H > 500 {
+		t.Fatalf("confirmation outside the small window: %+v", r)
+	}
+	click(t, tt, "关闭")
+	if qs, err := a.store.LoadQuestions(); err != nil || len(qs) != 0 {
+		t.Fatalf("cancelling a preview wrote questions: %v, %d", err, len(qs))
+	}
+	click(t, tt, "上传题库")
+	click(t, tt, "选择题库文件")
+	pump()
+	click(t, tt, "确认导入")
+	pump()
 	if a.importError || len(a.questions) != 5 || !tt.HasText("导入成功：1 个题库，共 5 道题。") {
 		t.Fatalf("%s, %d", a.importMessage, len(a.questions))
 	}
@@ -260,6 +276,8 @@ func TestUploadUIEndToEnd(t *testing.T) {
 		t.Fatal("imported short answer not playable")
 	}
 	a.startImport([]string{p})
+	pump()
+	click(t, tt, "确认导入")
 	pump()
 	if !a.importError || !strings.Contains(a.importMessage, "已存在") || len(a.questions) != 5 {
 		t.Fatal("duplicate handling", a.importMessage)

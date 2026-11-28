@@ -63,8 +63,15 @@ func (a *app) openImport() {
 		a.importMessage = ""
 		a.importError = false
 		a.importWarnings = nil
+		a.importPreview = nil
 	}
 }
+
+func (a *app) closeImport() {
+	a.importOpen = false
+	a.importPreview = nil
+}
+
 func (a *app) pickQuestionFile() {
 	if a.importBusy || a.pickFile == nil {
 		return
@@ -90,7 +97,7 @@ func (a *app) pickQuestionFile() {
 	}()
 }
 
-// startImport 先解析后事务保存，成功后才加载新题库并发布到界面；每次只处理一个文件。
+// startImport 在后台解析一个文件，此阶段不写入题库数据库。
 func (a *app) startImport(paths []string) {
 	if a.importBusy || a.restoreBusy || a.updates.installing {
 		return
@@ -98,6 +105,8 @@ func (a *app) startImport(paths []string) {
 	a.importOpen = true
 	a.importWarnings = nil
 	a.importError = false
+	a.importPreview = nil
+	a.importPreviewBank = 0
 	if len(paths) != 1 {
 		a.importError = true
 		a.importMessage = "请每次导入一个文件；同一 Excel 的多个工作表会自动拆分为题库。"
@@ -111,18 +120,55 @@ func (a *app) startImport(paths []string) {
 	filename := paths[0]
 	a.importBusy = true
 	a.importMessage = "正在解析 " + filepath.Base(filename) + "…"
-	store := a.store
 	if !a.enqueue(func() {
 		result, err := importer.ParseFile(filename)
-		var qs []domain.Question
+		var preview *importPreview
 		if err == nil {
-			a.publish(func() { a.importMessage = "正在保存题库…" })
-			err = store.ImportBanks(result)
+			preview = newImportPreview(filename, result)
 		}
-		if err == nil {
+		a.publish(func() {
+			a.importBusy = false
+			if !a.importOpen {
+				return
+			}
+			if err != nil {
+				a.importError = true
+				a.importWarnings = result.Warnings
+				a.importMessage = "导入失败：" + err.Error()
+				return
+			}
+			a.importMessage = ""
+			a.importPreview = preview
+		})
+	}) {
+		a.importBusy = false
+		a.importError = true
+		a.importMessage = "后台任务队列繁忙，请稍后重试。"
+	}
+}
+
+// confirmImport 仅提交用户已审阅的解析快照，不重复读取可能已变化的源文件。
+func (a *app) confirmImport() {
+	if a.importPreview == nil || !a.importOpen || a.importBusy || a.store == nil || a.restoreBusy || a.updates.installing {
+		return
+	}
+	store, result := a.store, a.importPreview.result
+	a.importBusy = true
+	a.importError = false
+	a.importMessage = "正在保存题库…"
+	if !a.enqueue(func() {
+		err := store.ImportBanks(result)
+		committed := err == nil
+		var qs []domain.Question
+		if committed {
 			qs, err = store.LoadQuestions()
 		}
-		a.publish(func() { a.finishImport(result, qs, err) })
+		a.publish(func() {
+			if committed {
+				a.importPreview = nil
+			}
+			a.finishImport(result, qs, err)
+		})
 	}) {
 		a.importBusy = false
 		a.importError = true
