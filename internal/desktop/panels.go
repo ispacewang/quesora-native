@@ -24,7 +24,11 @@ func (a *app) stats(c *ui.Context) {
 	ui.Row(c).Height(38).Shrink(0).FillWidth().Center().BorderWidth(0, 0, 1, 0).BorderColor(t.Border.Alpha(.5)).Children(func() { ui.Text(c, "统计").FontSize(12).FontWeight(500).TextColor(t.TextMuted) })
 	ui.Scroll(c.Key("stats-scroll")).Grow(1).MinHeight(0).FillWidth().Children(func() {
 		ui.Column(c).FillWidth().Padding(20, 16).Gap(20).Children(func() {
-			ui.Text(c, "答题统计").FontSize(12).FontWeight(600).TextColor(t.TextMuted)
+			title := "答题统计"
+			if a.onlyWrong {
+				title = "所有题库答题统计"
+			}
+			ui.Text(c, title).FontSize(12).FontWeight(600).TextColor(t.TextMuted)
 			if total == 0 {
 				ui.Column(c).FillWidth().Padding(32, 0).AlignItems(ui.Center).Children(func() {
 					emptyIcon(c, chartIcon)
@@ -42,7 +46,7 @@ func (a *app) stats(c *ui.Context) {
 					})
 				}
 			})
-			if a.ai.Config.Enabled {
+			if a.ai.Config.Enabled && !a.onlyWrong {
 				control(c, "ai-diagnose", "AI 薄弱点诊断", aiSparkIcon, outlineButton, a.diagnoseAI).Label("AI薄弱点诊断").Disabled(a.ai.Busy)
 			}
 			ui.Progress(c, float64(rate)/100).FillWidth().Height(4)
@@ -69,7 +73,7 @@ func (a *app) stats(c *ui.Context) {
 }
 func (a *app) typeCounts(kind string) (good, bad int) {
 	for _, q := range a.questions {
-		if q.Bank == a.bank && q.Kind == kind {
+		if a.inPracticeBank(q) && q.Kind == kind {
 			if r, ok := a.answers[q.ID]; ok {
 				if r.Correct {
 					good++
@@ -90,7 +94,9 @@ func (a *app) wrongPanel(c *ui.Context) {
 			ui.Spacer(c)
 			if bad > 0 {
 				ui.Text(c, fmt.Sprintf("%d 题", bad)).FontSize(11).TextColor(t.TextMuted)
-				control(c, "clear-wrong", "清空", nil, ghostButton, a.clearWrong).Height(20).Padding(0, 4)
+				if !a.onlyWrong {
+					control(c, "clear-wrong", "清空", nil, ghostButton, a.clearWrong).Height(20).Padding(0, 4)
+				}
 			}
 		})
 		if bad == 0 {
@@ -104,14 +110,13 @@ func (a *app) wrongPanel(c *ui.Context) {
 				ui.Column(c).FillWidth().Gap(8).Children(func() {
 					for _, q := range a.questions {
 						r, ok := a.answers[q.ID]
-						if !ok || r.Correct || q.Bank != a.bank {
+						if !ok || r.Correct || !a.inPracticeBank(q) {
 							continue
 						}
 						ui.ButtonBase(c.Key("review-"+q.ID)).Label("查看解析").FillWidth().Padding(12, 0).BorderWidth(0, 0, 1, 0).BorderColor(t.Border.Alpha(.3)).OnClick(func() {
 							a.filter = "全部"
 							a.filters = nil
 							a.importantOnly = false
-							a.onlyWrong = false
 							a.reorder()
 							for i, item := range a.visible() {
 								if item.ID == q.ID {
@@ -122,6 +127,10 @@ func (a *app) wrongPanel(c *ui.Context) {
 						}).Children(func() {
 							ui.Column(c).FillWidth().Gap(8).Children(func() {
 								mathTextPrefix(c, "", q.Prompt, 14, t.Text, 160).FontWeight(500).LineHeight(1.625).FillWidth()
+								if a.onlyWrong {
+									ui.Text(c, "查看解析").FontSize(11).TextColor(t.TextMuted)
+									return
+								}
 								ui.Column(c).FillWidth().Gap(2).Children(func() {
 									for display, i := range domain.ResponseOrder(q, r) {
 										opt := q.Options[i]

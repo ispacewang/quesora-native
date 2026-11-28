@@ -6,10 +6,13 @@ import (
 	"github.com/ispacewang/quesora-native/internal/domain"
 )
 
+// The wrong library allows a fresh attempt without changing the user's repeat preference.
+func (a *app) isReattempting() bool { return a.repeatPractice || a.onlyWrong }
+
 // Practice statistics retain the last submitted response. The current visit
 // independently decides whether that response is visible or can be replaced.
 func (a *app) currentResponse(q domain.Question) (domain.Response, bool) {
-	if a.repeatPractice && a.attemptAnsweredID != q.ID && a.reviewedQuestionID != q.ID {
+	if a.isReattempting() && a.attemptAnsweredID != q.ID && a.reviewedQuestionID != q.ID {
 		return domain.Response{}, false
 	}
 	r, ok := a.answers[q.ID]

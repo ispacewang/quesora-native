@@ -44,11 +44,16 @@ func newApp() *app {
 	}
 }
 
+// inPracticeBank 让错题库共享各题库的原始记录，不创建同名的实体题库。
+func (a *app) inPracticeBank(q domain.Question) bool {
+	return a.onlyWrong || q.Bank == a.bank
+}
+
 // visible 根据当前题库和组合筛选创建新切片，并应用本轮题序，不重排仓库原始数据。
 func (a *app) visible() []domain.Question {
 	var out []domain.Question
 	for _, q := range a.questions {
-		if q.Bank != a.bank || (a.filter != "全部" && q.Kind != a.filter) || (len(a.filters) > 0 && !a.filters[q.Kind]) || (a.importantOnly && !a.starred[q.ID]) {
+		if !a.inPracticeBank(q) || (a.filter != "全部" && q.Kind != a.filter) || (len(a.filters) > 0 && !a.filters[q.Kind]) || (a.importantOnly && !a.starred[q.ID]) {
 			continue
 		}
 		if a.onlyWrong {
@@ -86,7 +91,7 @@ func (a *app) navigate(index int) {
 	a.notice = ""
 	a.showPreview = false
 	a.prepareOptions()
-	if !a.repeatPractice {
+	if !a.isReattempting() {
 		a.restoreCurrentAnswer()
 	}
 	a.persistPreferences()
@@ -150,7 +155,7 @@ func (a *app) recordPracticeAnswer(q domain.Question, r domain.Response) {
 // counts 统计当前题库的最近提交结果；未答题不计入正确或错误数量。
 func (a *app) counts() (correct, wrong int) {
 	for _, q := range a.questions {
-		if q.Bank != a.bank {
+		if !a.inPracticeBank(q) {
 			continue
 		}
 		if r, ok := a.answers[q.ID]; ok {

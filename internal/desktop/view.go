@@ -76,15 +76,11 @@ func (a *app) view(c *ui.Context) {
 		c.Toast(a.libraryStatus)
 	}
 	if !practiceBlocked && !a.finishOpen && !(a.ai.Busy && a.ai.Task == "answer") && a.quick && !a.answerHandle.FocusWithin(c) {
-		for i, key := range []ui.Key{ui.KeyA, ui.KeyB, ui.KeyC, ui.KeyD} {
-			c.OnShortcut(0, key, func() {
-				if q, ok := a.current(); ok {
-					order := a.displayOptions(q)
-					if i < len(order) {
-						a.choose(order[i])
-					}
-				}
-			})
+		if q, ok := a.current(); ok {
+			order := a.displayOptions(q)
+			for i, original := range order[:min(len(order), int(ui.KeyZ-ui.KeyA)+1)] {
+				c.OnShortcut(0, ui.KeyA+ui.Key(i), func() { a.choose(original) })
+			}
 		}
 		c.OnShortcut(0, ui.KeySpace, a.quickSpace)
 	}
