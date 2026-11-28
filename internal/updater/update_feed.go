@@ -90,7 +90,7 @@ func fetchUpdateFeed(ctx context.Context, client *http.Client, current string) (
 			if len(running.pre) == 0 && len(version.pre) > 0 {
 				continue
 			}
-			if cmp, _ := compareUpdateVersions(tag, current); cmp > 0 {
+			if cmp, _ := CompareVersions(tag, current); cmp > 0 {
 				tags = append(tags, tag)
 			}
 		}
@@ -98,7 +98,7 @@ func fetchUpdateFeed(ctx context.Context, client *http.Client, current string) (
 	if len(feed.Entries) > 0 && valid == 0 {
 		return nil, fmt.Errorf("订阅信息不包含官方仓库标签")
 	}
-	sort.Slice(tags, func(i, j int) bool { n, _ := compareUpdateVersions(tags[i], tags[j]); return n > 0 })
+	sort.Slice(tags, func(i, j int) bool { n, _ := CompareVersions(tags[i], tags[j]); return n > 0 })
 	// Bound asset probes even if a feed contains many incomplete publications.
 	for _, tag := range tags[:min(len(tags), 5)] {
 		version := strings.TrimPrefix(tag, "v")

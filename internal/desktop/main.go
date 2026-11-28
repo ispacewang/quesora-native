@@ -13,6 +13,7 @@ import (
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 
+	"github.com/ispacewang/quesora-native/internal/buildinfo"
 	"github.com/ispacewang/quesora-native/internal/domain"
 )
 
@@ -89,8 +90,13 @@ func Run() {
 	a.questions = nil
 	a.bank = ""
 	var initErr = locationErr
+	existingDatabase := false
 	if initErr == nil {
-		a.store, initErr = openQuestionStore(filepath.Join(*dataDir, "questions.db"))
+		filename := filepath.Join(*dataDir, "questions.db")
+		if info, err := os.Stat(filename); err == nil {
+			existingDatabase = info.Mode().IsRegular() && info.Size() > 0
+		}
+		a.store, initErr = openQuestionStore(filename)
 	}
 	if initErr == nil {
 		defer a.store.Close()
@@ -126,6 +132,11 @@ func Run() {
 			if a.libraryStatus == "" {
 				a.libraryStatus = "题库与答题记录自动保存"
 			}
+		}
+	}
+	if initErr == nil {
+		if err := a.prepareReleaseNotes(buildinfo.Version, existingDatabase); err != nil {
+			log.Print("更新公告版本记录失败：", err)
 		}
 	}
 	a.loadShareDirectory()

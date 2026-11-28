@@ -3,4 +3,4 @@
 package buildinfo
 
 // Native preview version; kept separate from the Electron release version.
-var Version = "0.1.0-preview.8"
+var Version = "0.1.0-preview.11"

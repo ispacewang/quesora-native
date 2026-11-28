@@ -97,8 +97,8 @@ func compareNumberText(a, b string) int {
 	return strings.Compare(a, b)
 }
 
-// compareUpdateVersions 遵循本项目版本格式，并按 SemVer 的数字和预发布优先级比较，避免 preview.10 被排在 preview.9 前面。
-func compareUpdateVersions(a, b string) (int, error) {
+// CompareVersions 遵循本项目版本格式，并按 SemVer 的数字和预发布优先级比较，避免 preview.10 被排在 preview.9 前面。
+func CompareVersions(a, b string) (int, error) {
 	x, e := parseUpdateVersion(a)
 	if e != nil {
 		return 0, e
@@ -204,7 +204,7 @@ func SelectRelease(releases []Release, current string) (*Candidate, error) {
 		if len(running.pre) == 0 && (r.Prerelease || len(v.pre) > 0) {
 			continue
 		}
-		n, e := compareUpdateVersions(r.Tag, current)
+		n, e := CompareVersions(r.Tag, current)
 		if e != nil || n <= 0 {
 			continue
 		}
@@ -217,7 +217,7 @@ func SelectRelease(releases []Release, current string) (*Candidate, error) {
 		}
 		if best == nil {
 			best = c
-		} else if n, _ := compareUpdateVersions(c.Version, best.Version); n > 0 {
+		} else if n, _ := CompareVersions(c.Version, best.Version); n > 0 {
 			best = c
 		}
 	}

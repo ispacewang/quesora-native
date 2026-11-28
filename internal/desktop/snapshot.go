@@ -71,6 +71,8 @@ func (a *app) configureScene(scene string) {
 	case "update":
 		a.updates.confirmOpen = true
 		a.updates.installed = true
+	case "release-notes":
+		a.updates.notesOpen = true
 	case "settings":
 		a.settingsOpen = true
 		a.store = &questionStore{previewPath: "data/questions.db"}
