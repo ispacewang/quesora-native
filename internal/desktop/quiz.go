@@ -21,7 +21,12 @@ func (a *app) quiz(c *ui.Context) {
 				ui.Column(c.Key("empty-question")).Grow(1).Justify(ui.Center).FillWidth().Padding(80, 20).AlignItems(ui.Center).Gap(16).Children(func() {
 					ui.Box(c).Size(48, 48).Radius(24).Background(c.Theme().Surface).Opacity(.4).Center().Children(func() { icon(c, infoIcon, 18) })
 					text := "题库为空"
-					if a.bank == "" {
+					switch {
+					case a.onlyWrong && a.wrongPracticeCount() == 0:
+						text = "暂无待重刷的错题"
+					case a.onlyWrong:
+						text = "当前筛选没有错题"
+					case a.bank == "":
 						text = "选择一个题库开始答题"
 					}
 					ui.Text(c, text).FontSize(14).TextColor(c.Theme().TextMuted)
@@ -29,7 +34,11 @@ func (a *app) quiz(c *ui.Context) {
 						ui.Text(c, "导入 Excel 或 CSV，开始积累你的学习记录。").FontSize(12).FillWidth().TextAlign(ui.Center).TextColor(c.Theme().TextMuted)
 						control(c, "first-import", "导入第一个题库", uploadIcon, primaryButton, a.openImport).Label("导入第一个题库").Height(34)
 					}
-					if a.bank != "" {
+					if a.onlyWrong {
+						if a.wrongPracticeCount() > 0 {
+							control(c, "show-all-wrong", "查看全部错题", nil, ghostButton, func() { a.toggleFilter("全部") })
+						}
+					} else if a.bank != "" {
 						control(c, "show-all", "查看全部题目", nil, ghostButton, func() {
 							a.filter = "全部"
 							a.filters = nil
@@ -122,6 +131,24 @@ func (a *app) quiz(c *ui.Context) {
 	})
 	nativeModal(c.Key("finish-dialog"), &a.finishOpen, func() {
 		ui.Column(c).FillWidth().Gap(16).Children(func() {
+			if a.onlyWrong {
+				remaining := a.wrongPracticeCount()
+				if remaining == 0 {
+					ui.Text(c, "全部错题已答对").FontSize(18).FontWeight(600)
+					control(c, "exit-wrong", "返回原题库", nil, primaryButton, a.toggleWrongPractice).AlignSelf(ui.End)
+					return
+				}
+				ui.Text(c, "本轮错题已刷完").FontSize(18).FontWeight(600)
+				ui.Text(c, fmt.Sprintf("还有 %d 道错题，可以继续练习。", remaining)).FontSize(14)
+				ui.Row(c).FillWidth().Justify(ui.End).Gap(8).Children(func() {
+					control(c, "exit-wrong", "返回原题库", nil, outlineButton, a.toggleWrongPractice)
+					control(c, "restart-wrong", "再练剩余错题", nil, primaryButton, func() {
+						a.finishOpen = false
+						a.toggleFilter("全部")
+					})
+				})
+				return
+			}
 			ui.Text(c, "你已答完整个题库").FontSize(18).FontWeight(600)
 			ui.Text(c, "所有题目都已刷完，再来一遍或退出刷题？").FontSize(14)
 			ui.Row(c).Gap(8).Children(func() {
@@ -136,14 +163,21 @@ func (a *app) questionToolbar(c *ui.Context, q domain.Question) {
 	t := c.Theme()
 	counts := map[string]int{}
 	for _, item := range a.questions {
-		if item.Bank == a.bank {
-			counts["全部"]++
-			counts[item.Kind]++
-			if a.starred[item.ID] {
-				counts["重要"]++
+		if !a.inPracticeBank(item) {
+			continue
+		}
+		if a.onlyWrong {
+			if r, ok := a.answers[item.ID]; !ok || r.Correct {
+				continue
 			}
 		}
+		counts["全部"]++
+		counts[item.Kind]++
+		if a.starred[item.ID] {
+			counts["重要"]++
+		}
 	}
+	showAllCounts := c.Modifiers()&ui.Shift != 0
 	ui.Column(c.Key("question-heading")).Label("刷题工具栏").FillWidth().Gap(12).Padding(0, 0, 16, 0).Margin(0, 0, 20, 0).BorderWidth(0, 0, 1, 0).BorderColor(t.Border.Alpha(.5)).Children(func() {
 		ui.Row(c).FillWidth().Gap(8).Wrap().AlignItems(ui.Center).Children(func() {
 			ui.Text(c, q.Kind).FontSize(12).FontWeight(600).Padding(2, 10).Radius(cornerRadius(c, 22)).Background(t.Accent).TextColor(t.AccentText)
@@ -152,6 +186,9 @@ func (a *app) questionToolbar(c *ui.Context, q domain.Question) {
 			}
 			if name, _ := q.Meta["题目分类"].(string); name != "" {
 				ui.Text(c, name).FontSize(12).MaxWidth(200).SingleLine().Padding(2, 10).Radius(cornerRadius(c, 22)).Background(t.Surface)
+			}
+			if a.onlyWrong {
+				ui.Text(c, q.Bank).Label("错题来源：" + q.Bank).FontSize(12).MaxWidth(170).SingleLine().TextColor(t.TextMuted)
 			}
 			ui.Spacer(c)
 			ui.Text(c, fmt.Sprintf("%d / %d", a.index+1, len(a.visible()))).Label("当前题目进度").FontSize(12).TextColor(t.TextMuted)
@@ -181,8 +218,8 @@ func (a *app) questionToolbar(c *ui.Context, q domain.Question) {
 				button.Children(func() {
 					ui.Row(c).AlignItems(ui.Center).Gap(4).Children(func() {
 						ui.Text(c, label).FontSize(11).LineHeight(1.4)
-						if active {
-							ui.Text(c, fmt.Sprint(counts[kind])).FontSize(10).FontWeight(600)
+						if active || showAllCounts {
+							ui.Text(c, fmt.Sprint(counts[kind])).Label("题型数量：" + kind).FontSize(10).FontWeight(600)
 						}
 					})
 				})
@@ -203,6 +240,9 @@ func (a *app) questionToolbar(c *ui.Context, q domain.Question) {
 				{"重新作答", "开启后，做过的题也可重新作答；提交后更新该题记录。关闭后显示上次结果。", a.repeatPractice, historyIcon, a.toggleRepeatPractice},
 				{"随机", "开启后随机排列题目顺序，一轮内不重复；关闭后按原顺序练习。", a.random, shuffleIcon, a.toggleRandom}, {"速刷", quickModeHint, a.quick, zapIcon, a.toggleQuick}, {"打乱", "开启后打乱选择题的选项顺序；关闭后恢复原顺序，正确答案随选项同步。", a.shuffle, shuffleIcon, a.toggleShuffle},
 			} {
+				if a.onlyWrong && mode.name == "重新作答" {
+					continue
+				}
 				style := outlineButton
 				if mode.active {
 					style = primaryButton

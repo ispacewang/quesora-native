@@ -8,7 +8,7 @@ import (
 )
 
 const quickFeedbackDuration = 600 * time.Millisecond
-const quickModeHint = "显示判题结果后自动进入下一题，也可按空格继续。"
+const quickModeHint = "用 A–Z 选择对应选项，空格提交或进入下一题；判题后也会自动继续。"
 
 func (a *app) stopQuickAdvance() {
 	a.quickFeedbackPending = false

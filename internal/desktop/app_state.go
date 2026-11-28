@@ -105,14 +105,16 @@ type historyState struct {
 
 // libraryState 保存题库内容及导入/删除界面状态；文件与 SQL 操作交给串行任务。
 type libraryState struct {
-	questions      []domain.Question
-	pickFile       func() ([]string, error)
-	importOpen     bool
-	importBusy     bool
-	importError    bool
-	deleteOpen     bool
-	importMessage  string
-	libraryStatus  string
-	deleteName     string
-	importWarnings []string
+	questions         []domain.Question
+	pickFile          func() ([]string, error)
+	importOpen        bool
+	importBusy        bool
+	importError       bool
+	deleteOpen        bool
+	importMessage     string
+	libraryStatus     string
+	deleteName        string
+	importWarnings    []string
+	importPreview     *importPreview
+	importPreviewBank int
 }

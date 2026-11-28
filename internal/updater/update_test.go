@@ -25,13 +25,13 @@ func updateFixture(version string) Release {
 }
 func TestUpdateVersionsAndChannels(t *testing.T) {
 	for _, pair := range [][2]string{{"0.1.0-preview.10", "0.1.0-preview.9"}, {"0.1.0", "0.1.0-preview.99"}, {"0.2.0-preview.1", "0.1.9"}} {
-		n, e := compareUpdateVersions(pair[0], pair[1])
+		n, e := CompareVersions(pair[0], pair[1])
 		if e != nil || n <= 0 {
 			t.Fatal(pair, n, e)
 		}
 	}
 	for _, bad := range []string{"1.0", "01.2.3", "1.2.3-preview.01", "../2.0.0"} {
-		if _, e := compareUpdateVersions(bad, "0.1.0"); e == nil {
+		if _, e := CompareVersions(bad, "0.1.0"); e == nil {
 			t.Fatal("invalid version", bad)
 		}
 	}

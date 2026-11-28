@@ -38,7 +38,8 @@ func Open(filename string) (*Store, error) {
  CREATE TABLE IF NOT EXISTS banks(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT NOT NULL UNIQUE,created_at TEXT DEFAULT CURRENT_TIMESTAMP);
  CREATE TABLE IF NOT EXISTS questions(id INTEGER PRIMARY KEY AUTOINCREMENT,bank_id INTEGER NOT NULL REFERENCES banks(id) ON DELETE CASCADE,question TEXT NOT NULL,options TEXT,answer TEXT,explanation TEXT,type TEXT,meta TEXT);
  CREATE TABLE IF NOT EXISTS practice(question_id INTEGER PRIMARY KEY REFERENCES questions(id) ON DELETE CASCADE,payload TEXT NOT NULL);
- CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY,value TEXT);`
+ CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY,value TEXT);
+ CREATE TABLE IF NOT EXISTS app_versions(version TEXT PRIMARY KEY NOT NULL);`
 	if _, err = db.Exec(schema); err != nil {
 		db.Close()
 		return nil, err

@@ -114,7 +114,7 @@ func (a *app) nextQuestion() {
 // restartCycle 在重新作答模式保留最近记录；普通模式只清空当前题库的练习记录后开启新轮次。
 func (a *app) restartCycle() {
 	a.finishOpen = false
-	if a.repeatPractice {
+	if a.isReattempting() {
 		a.reorder()
 		a.navigate(0)
 		return

@@ -13,7 +13,7 @@ const toolbarHeight float32 = 40.667
 
 // view 在一次原生构建内组装页面和对话框；快捷键只有在对应练习作用域可用时才注册。
 func (a *app) view(c *ui.Context) {
-	practiceBlocked := a.share.open || a.ai.Open || a.exam != nil || a.examSetupOpen || a.historyOpen || a.settingsOpen ||
+	practiceBlocked := a.updates.notesOpen || a.share.open || a.ai.Open || a.exam != nil || a.examSetupOpen || a.historyOpen || a.settingsOpen ||
 		a.restoreOpen || a.restoreBusy || a.updates.confirmOpen || a.updates.installing ||
 		a.importOpen || a.deleteOpen || a.helpOpen || a.resetPracticeOpen || a.finishOpen
 	a.updateQuickAdvance(c, practiceBlocked)
@@ -71,20 +71,17 @@ func (a *app) view(c *ui.Context) {
 	a.updateInstallDialog(c)
 	a.aiDialogs(c)
 	a.shareDialog(c)
+	a.releaseNotesDialog(c)
 	if a.libraryStatus != "" && a.libraryStatus != "题库与答题记录自动保存" && a.libraryStatus != a.toastLast {
 		a.toastLast = a.libraryStatus
 		c.Toast(a.libraryStatus)
 	}
 	if !practiceBlocked && !a.finishOpen && !(a.ai.Busy && a.ai.Task == "answer") && a.quick && !a.answerHandle.FocusWithin(c) {
-		for i, key := range []ui.Key{ui.KeyA, ui.KeyB, ui.KeyC, ui.KeyD} {
-			c.OnShortcut(0, key, func() {
-				if q, ok := a.current(); ok {
-					order := a.displayOptions(q)
-					if i < len(order) {
-						a.choose(order[i])
-					}
-				}
-			})
+		if q, ok := a.current(); ok {
+			order := a.displayOptions(q)
+			for i, original := range order[:min(len(order), int(ui.KeyZ-ui.KeyA)+1)] {
+				c.OnShortcut(0, ui.KeyA+ui.Key(i), func() { a.choose(original) })
+			}
 		}
 		c.OnShortcut(0, ui.KeySpace, a.quickSpace)
 	}

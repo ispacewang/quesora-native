@@ -12,6 +12,7 @@ import (
 
 	"github.com/ispacewang/quesora-native/internal/assets"
 	"github.com/ispacewang/quesora-native/internal/domain"
+	"github.com/ispacewang/quesora-native/internal/importer"
 )
 
 var sceneFixtures = assets.SceneFixtures
@@ -70,6 +71,8 @@ func (a *app) configureScene(scene string) {
 	case "update":
 		a.updates.confirmOpen = true
 		a.updates.installed = true
+	case "release-notes":
+		a.updates.notesOpen = true
 	case "settings":
 		a.settingsOpen = true
 		a.store = &questionStore{previewPath: "data/questions.db"}
@@ -155,6 +158,21 @@ $\sum_{i=1}^{4} i^2=1^2+2^2+3^2+4^2$`
 	case "wrong":
 		a.choose(0)
 		a.submit()
+	case "wrong-library":
+		a.answers[a.questions[0].ID] = domain.Response{Choice: 1}
+		a.answers["c1"] = domain.Response{Choice: 1}
+		a.toggleWrongPractice()
+	case "import-preview":
+		questions := demoQuestions()
+		for i := range questions {
+			questions[i].Meta = map[string]any{"来源行": i + 2}
+		}
+		result := importer.Result{Banks: []importer.Bank{
+			{Name: "练习题库-数学基础", Questions: questions[:6]},
+			{Name: "练习题库-计算机基础", Questions: questions[6:]},
+		}, Warnings: []string{"数学基础 第 8 行：答案为空，已跳过。"}}
+		a.importOpen = true
+		a.importPreview = newImportPreview("练习题库.xlsx", result)
 	}
 }
 

@@ -10,14 +10,25 @@ import (
 
 // selectBank 切换题库并重置已失效的题型/错题筛选，随后开始新题序。
 func (a *app) selectBank(name string) {
-	a.savedWrong = false
-	a.exportOpen = false
-	if a.bank == name {
+	if a.bank == name && !a.onlyWrong {
 		a.bank = ""
 	} else {
 		a.bank = name
 	}
 	a.onlyWrong = false
+	a.resetBankSelection()
+}
+
+// toggleWrongPractice keeps the ordinary bank selected for when the learner leaves the wrong library.
+func (a *app) toggleWrongPractice() {
+	a.onlyWrong = !a.onlyWrong
+	a.resetBankSelection()
+}
+
+func (a *app) resetBankSelection() {
+	a.savedWrong = false
+	a.exportOpen = false
+	a.finishOpen = false
 	a.filter = "全部"
 	a.filters = nil
 	a.importantOnly = false
@@ -45,14 +56,33 @@ func (a *app) bankBar(c *ui.Context) {
 		return true
 	})
 	bar.Children(func() {
+		if wrong := a.wrongPracticeCount(); wrong > 0 || a.onlyWrong {
+			button := control(c, "wrong-library", fmt.Sprintf("错题库 %d", wrong), historyIcon, outlineButton, a.toggleWrongPractice).
+				Label("选择错题库").Tooltip("集中重答所有题库中最近答错的题").Height(30).Shrink(0)
+			ink := ui.Hex("#8d3d32")
+			if a.dark {
+				ink = ui.Hex("#f0a89c")
+			}
+			fill, border := t.Danger.Alpha(.09), t.Danger.Alpha(.32)
+			if button.Hovered() {
+				fill, border = t.Danger.Alpha(.16), t.Danger.Alpha(.56)
+			}
+			if a.onlyWrong {
+				fill, ink, border = ui.Hex("#9d463c"), ui.Hex("#fff6f3"), t.Danger
+				if button.Hovered() {
+					fill = ui.Hex("#884039")
+				}
+			}
+			button.Background(fill).TextColor(ink).BorderColor(border)
+		}
 		scroller := ui.ScrollHorizontal(c.Key("bank-tabs")).Label("题库标签滚动区域").TrackScroll(position).Grow(1).MinWidth(0).Height(32).Gap(8).AlignItems(ui.Center)
 		revealed := ui.Local(scroller, "revealed-bank", func() string { return "" })
-		if a.bank == "" {
+		if a.bank == "" || a.onlyWrong {
 			*revealed = ""
 		}
 		scroller.Children(func() {
 			for _, name := range names {
-				selected := a.bank == name
+				selected := !a.onlyWrong && a.bank == name
 				tab := ui.Row(c.Key("tab-"+name)).Label("题库标签："+name).Height(30).Shrink(0).Radius(cornerRadius(c, 30)).Clip().Border(1, ui.Transparent).Background(t.Surface.Alpha(.5)).AlignItems(ui.Center)
 				if selected {
 					tab.BorderColor(t.Accent).Background(t.Accent.Alpha(.15))
@@ -79,9 +109,9 @@ func (a *app) bankBar(c *ui.Context) {
 		if len(names) > 3 {
 			control(c, "all-banks", fmt.Sprintf("全部 %d ▾", len(names)), nil, outlineButton, nil).Label("全部题库").Height(30).Shrink(0).Tooltip("查看并切换全部题库").Menu(func(menu *ui.Menu) {
 				for _, name := range names {
-					if menu.Item(name).Checked(a.bank == name).Chosen() {
+					if menu.Item(name).Checked(!a.onlyWrong && a.bank == name).Chosen() {
 						*revealed = ""
-						if a.bank != name {
+						if a.onlyWrong || a.bank != name {
 							a.selectBank(name)
 						}
 					}

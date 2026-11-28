@@ -18,7 +18,7 @@ SECRET_PATTERNS = [
 
 def allowed(name):
     p = pathlib.PurePosixPath(name)
-    if name in ROOT_FILES | QA_FILES | OTHER_FILES:
+    if name in ROOT_FILES | QA_FILES | OTHER_FILES or name == "internal/buildinfo/release_notes.json":
         return True
     if p.suffix == ".go" and (name.startswith("cmd/quesora/") or name.startswith("internal/")):
         return True

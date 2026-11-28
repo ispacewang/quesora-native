@@ -19,6 +19,7 @@ import (
 type updateState struct {
 	retryAfter, lastChecked                          time.Time
 	busy, installing, failed, confirmOpen, installed bool
+	notesOpen                                        bool
 	message                                          string
 	received, total                                  int64
 	generation                                       uint64
@@ -194,6 +195,7 @@ func (a *app) updateSection(c *ui.Context) {
 	}
 	ui.Row(c).FillWidth().Gap(8).Wrap().Children(func() {
 		control(c, "check-update", "检查更新", historyIcon, outlineButton, a.checkForUpdate).Label("检查更新").Disabled(a.updates.busy || a.updates.installing || a.updates.fetch == nil)
+		control(c, "release-notes", "更新公告", nil, outlineButton, func() { a.updates.notesOpen = true }).Label("查看更新公告")
 		services := c.Services()
 		control(c, "update-release-page", "发布页面", nil, ghostButton, func() { services.OpenURL("https://github.com/" + updater.Repository + "/releases") }).Label("更新发布页面")
 		if a.updates.busy {

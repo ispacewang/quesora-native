@@ -15,6 +15,17 @@ import (
 	"github.com/ispacewang/quesora-native/internal/domain"
 )
 
+// wrongPracticeCount ignores the current bank and all type filters for the tab badge.
+func (a *app) wrongPracticeCount() int {
+	count := 0
+	for _, q := range a.questions {
+		if r, ok := a.answers[q.ID]; ok && !r.Correct {
+			count++
+		}
+	}
+	return count
+}
+
 func (a *app) wrongText(markdown bool) string {
 	var out strings.Builder
 	if markdown {
@@ -25,7 +36,7 @@ func (a *app) wrongText(markdown bool) string {
 	index := 0
 	for _, q := range a.questions {
 		r, ok := a.answers[q.ID]
-		if !ok || r.Correct || q.Bank != a.bank {
+		if !ok || r.Correct || !a.inPracticeBank(q) {
 			continue
 		}
 		index++
@@ -73,7 +84,7 @@ func (a *app) exportWrong(format string) {
 func (a *app) wrongBookData() ([]byte, int, error) {
 	items := []savedMistake{}
 	for _, q := range a.questions {
-		if r, ok := a.answers[q.ID]; q.Bank == a.bank && ok && !r.Correct {
+		if r, ok := a.answers[q.ID]; a.inPracticeBank(q) && ok && !r.Correct {
 			items = append(items, savedMistake{q, r})
 		}
 	}
@@ -88,7 +99,11 @@ func (a *app) saveWrongBook() {
 	if err != nil || count == 0 {
 		return
 	}
-	s, bank := a.store, a.bank
+	s, bank, allBanks := a.store, a.bank, a.onlyWrong
+	title := bank
+	if allBanks {
+		title = "错题库"
+	}
 	key := "mistake-book:" + time.Now().UTC().Format("20060102T150405.000000000")
 	a.wrongSaving = true
 	if !a.enqueue(func() {
@@ -100,8 +115,8 @@ func (a *app) saveWrongBook() {
 				return
 			}
 			current, _, currentErr := a.wrongBookData()
-			a.savedWrong = a.bank == bank && currentErr == nil && bytes.Equal(current, data)
-			a.libraryStatus = bank + " · 错题本已保存"
+			a.savedWrong = a.bank == bank && a.onlyWrong == allBanks && currentErr == nil && bytes.Equal(current, data)
+			a.libraryStatus = title + " · 错题本已保存"
 		})
 	}) {
 		a.wrongSaving = false
