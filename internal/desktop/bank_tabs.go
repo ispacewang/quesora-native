@@ -57,12 +57,23 @@ func (a *app) bankBar(c *ui.Context) {
 	})
 	bar.Children(func() {
 		if wrong := a.wrongPracticeCount(); wrong > 0 || a.onlyWrong {
-			style := outlineButton
-			if a.onlyWrong {
-				style = primaryButton
-			}
-			control(c, "wrong-library", fmt.Sprintf("错题库 %d", wrong), historyIcon, style, a.toggleWrongPractice).
+			button := control(c, "wrong-library", fmt.Sprintf("错题库 %d", wrong), historyIcon, outlineButton, a.toggleWrongPractice).
 				Label("选择错题库").Tooltip("集中重答所有题库中最近答错的题").Height(30).Shrink(0)
+			ink := ui.Hex("#8d3d32")
+			if a.dark {
+				ink = ui.Hex("#f0a89c")
+			}
+			fill, border := t.Danger.Alpha(.09), t.Danger.Alpha(.32)
+			if button.Hovered() {
+				fill, border = t.Danger.Alpha(.16), t.Danger.Alpha(.56)
+			}
+			if a.onlyWrong {
+				fill, ink, border = ui.Hex("#9d463c"), ui.Hex("#fff6f3"), t.Danger
+				if button.Hovered() {
+					fill = ui.Hex("#884039")
+				}
+			}
+			button.Background(fill).TextColor(ink).BorderColor(border)
 		}
 		scroller := ui.ScrollHorizontal(c.Key("bank-tabs")).Label("题库标签滚动区域").TrackScroll(position).Grow(1).MinWidth(0).Height(32).Gap(8).AlignItems(ui.Center)
 		revealed := ui.Local(scroller, "revealed-bank", func() string { return "" })
