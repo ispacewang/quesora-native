@@ -122,12 +122,15 @@ def main():
             source.extractall(distribution)
         icon, resource = temp / "icon.ico", temp / "resources.syso"
         subprocess.run(["go", "run", ".", str(ROOT / "resources/icon-frames"), str(resource), str(icon)], cwd=ROOT / "qa/winres", check=True)
-        baseline = build_installer(ROOT, distribution, "0.0.0-ci.1", icon, baseline_output, find_iscc())
+        # Stable builds must upgrade even from a prerelease with the same numeric version.
+        installed_version = report["version"]
+        baseline_version = "0.0.0-ci.1" if "-" in installed_version else installed_version + "-preview.11"
+        baseline = build_installer(ROOT, distribution, baseline_version, icon, baseline_output, find_iscc())
         custom = temp / "自定义位置 with spaces" / "Quesora Native"
         db = data / "questions.db"
         try:
             run_setup(baseline, "/DIR=" + str(custom), "/TASKS=desktopicon")
-            verify_shortcut_icons(custom, "0.0.0-ci.1", icon)
+            verify_shortcut_icons(custom, baseline_version, icon)
             state = installed_values()
             if not state or pathlib.Path(state["InstallLocation"]).resolve() != custom.resolve():
                 raise AssertionError("Initial custom install path was not registered")

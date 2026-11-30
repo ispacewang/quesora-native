@@ -167,7 +167,7 @@ func (a *app) questionToolbar(c *ui.Context, q domain.Question) {
 			continue
 		}
 		if a.onlyWrong {
-			if r, ok := a.answers[item.ID]; !ok || r.Correct {
+			if r, ok := a.answers[item.ID]; !ok || !r.InWrongBook() {
 				continue
 			}
 		}
@@ -333,9 +333,27 @@ func (a *app) answerFeedback(c *ui.Context, q domain.Question, r domain.Response
 		label = "回答正确！"
 	}
 	ui.Column(c.Key("feedback")).FillWidth().Gap(12).Margin(20, 0, 0, 0).Children(func() {
-		ui.Row(c).FillWidth().Padding(12, 16).Gap(8).AlignItems(ui.Center).Radius(cornerRadius(c, 44)).Background(color.Alpha(.06)).BorderWidth(0, 0, 0, 3).BorderColor(color).Children(func() {
-			ui.Icon(c, symbol).Size(16, 16).TextColor(color)
-			ui.Text(c, label).FontSize(14).FontWeight(500).TextColor(color)
+		status := ui.Row(c.Key("answer-status")).Label("答题结果").FillWidth().Padding(12, 16).Gap(8).
+			AlignItems(ui.Center).Radius(cornerRadius(c, 44)).Background(color.Alpha(.06))
+		ink := color
+		if a.rounded {
+			ink = ui.Hex("#963b31")
+			if r.Correct {
+				ink = ui.Hex("#356744")
+			}
+			if a.dark {
+				ink = ui.Hex("#f0a89c")
+				if r.Correct {
+					ink = ui.Hex("#a7d5b1")
+				}
+			}
+			status.Background(color.Alpha(.085))
+		} else {
+			status.BorderWidth(0, 0, 0, 3).BorderColor(color)
+		}
+		status.Children(func() {
+			ui.Icon(c, symbol).Size(16, 16).TextColor(ink)
+			ui.Text(c, label).FontSize(14).FontWeight(500).TextColor(ink)
 		})
 		if !r.Correct {
 			ui.Row(c).Padding(0, 16).Gap(8).Children(func() {

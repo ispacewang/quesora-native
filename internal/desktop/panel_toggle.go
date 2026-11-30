@@ -11,6 +11,9 @@ import (
 func (a *app) panelToggle(c *ui.Context, left bool) {
 	t := c.Theme()
 	good, bad := a.counts()
+	if !left {
+		bad = a.wrongCountForCurrentBank()
+	}
 	width, _ := c.Size()
 	leftVisible, rightVisible := a.visiblePanels(width)
 	key, label, open := "toggle-wrong", "错题本", rightVisible

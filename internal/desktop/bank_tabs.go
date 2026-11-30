@@ -35,6 +35,16 @@ func (a *app) resetBankSelection() {
 	a.reorder()
 	a.navigate(0)
 }
+
+// bankDeleteButton gives the destructive target its own hover surface within the tab.
+func bankDeleteButton(c *ui.Context, key, label string, ink ui.Color, disabled bool, action func()) {
+	button := control(c, key, "", closeIcon, ghostButton, action).
+		Label(label).Tooltip(label).Size(28, 28).Padding(7).TextColor(ink).Disabled(disabled)
+	if !disabled && button.Hovered() {
+		button.Background(ui.Hex("#a44740")).TextColor(ui.Hex("#fff6f3"))
+	}
+}
+
 func (a *app) bankBar(c *ui.Context) {
 	t := c.Theme()
 	names := a.bankNames()
@@ -57,23 +67,24 @@ func (a *app) bankBar(c *ui.Context) {
 	})
 	bar.Children(func() {
 		if wrong := a.wrongPracticeCount(); wrong > 0 || a.onlyWrong {
-			button := control(c, "wrong-library", fmt.Sprintf("错题库 %d", wrong), historyIcon, outlineButton, a.toggleWrongPractice).
-				Label("选择错题库").Tooltip("集中重答所有题库中最近答错的题").Height(30).Shrink(0)
-			ink := ui.Hex("#8d3d32")
+			ink, fill, border := ui.Hex("#8d3d32"), t.Danger.Alpha(.09), t.Danger.Alpha(.32)
 			if a.dark {
 				ink = ui.Hex("#f0a89c")
 			}
-			fill, border := t.Danger.Alpha(.09), t.Danger.Alpha(.32)
-			if button.Hovered() {
-				fill, border = t.Danger.Alpha(.16), t.Danger.Alpha(.56)
-			}
 			if a.onlyWrong {
 				fill, ink, border = ui.Hex("#9d463c"), ui.Hex("#fff6f3"), t.Danger
-				if button.Hovered() {
-					fill = ui.Hex("#884039")
-				}
 			}
-			button.Background(fill).TextColor(ink).BorderColor(border)
+			ui.Row(c.Key("wrong-library-tab")).Height(30).Shrink(0).AlignItems(ui.Center).
+				Radius(cornerRadius(c, 30)).Clip().Background(fill).Border(1, border).Children(func() {
+				button := control(c, "wrong-library", fmt.Sprintf("错题库 %d", wrong), historyIcon, ghostButton, a.toggleWrongPractice).
+					Label("选择错题库").Tooltip("集中重答所有题库中最近答错的题").Height(28).
+					Radius(0).Padding(0, 4, 0, 10).TextColor(ink).Background(ui.Transparent)
+				if button.Hovered() {
+					button.Background(ink.Alpha(.10))
+				}
+				bankDeleteButton(c, "delete-wrong-library", "删除错题库", ink, wrong == 0 || a.wrongClearBusy,
+					func() { a.openWrongClear("") })
+			})
 		}
 		scroller := ui.ScrollHorizontal(c.Key("bank-tabs")).Label("题库标签滚动区域").TrackScroll(position).Grow(1).MinWidth(0).Height(32).Gap(8).AlignItems(ui.Center)
 		revealed := ui.Local(scroller, "revealed-bank", func() string { return "" })
@@ -102,7 +113,10 @@ func (a *app) bankBar(c *ui.Context) {
 							ui.Text(c, name).FontSize(12).FontWeight(500).MaxWidth(136).SingleLine()
 						})
 					})
-					control(c, "delete-"+name, "", closeIcon, ghostButton, func() { a.deleteName = name; a.deleteOpen = true }).Label("删除题库："+name).Tooltip("删除“"+name+"”").Size(28, 28).Padding(7).Disabled(a.importBusy || a.store == nil)
+					bankDeleteButton(c, "delete-"+name, "删除题库："+name, t.TextMuted, a.importBusy || a.store == nil, func() {
+						a.deleteName = name
+						a.deleteOpen = true
+					})
 				})
 			}
 		})

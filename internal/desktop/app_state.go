@@ -69,27 +69,33 @@ type practiceState struct {
 
 // mistakeState 保存错题备注草稿和导出/保存状态；历史错题本持有独立快照。
 type mistakeState struct {
-	mistakeNote       string
-	mistakeNoteID     string
-	mistakeNoteError  string
-	mistakeNoteSaving bool
-	savedWrong        bool
-	wrongSaving       bool
-	exportOpen        bool
+	mistakeNote                    string
+	mistakeNoteID                  string
+	mistakeNoteError               string
+	mistakeNoteSaving              bool
+	savedWrong                     bool
+	wrongSaving                    bool
+	exportOpen                     bool
+	wrongClearOpen, wrongClearBusy bool
+	wrongClearBank                 string
 }
 
 // examState 保存考试表单、当前试卷和 PDF 缓存；题序和选项映射在组卷时固定。
 type examState struct {
-	exam           *examSession
-	examForm       examSettings
-	examSetupOpen  bool
-	examSubmitOpen bool
-	examExitOpen   bool
-	examSaving     bool
-	examMessage    string
-	paperBusy      bool
-	paper          *examSession
-	paperSettings  examSettings
+	exam                           *examSession
+	examForm                       examSettings
+	examSetupOpen                  bool
+	examSubmitOpen                 bool
+	examExitOpen                   bool
+	examSaving                     bool
+	examMessage                    string
+	paperBusy                      bool
+	paper                          *examSession
+	paperSettings                  examSettings
+	pendingExam                    *examSession
+	examResumeOpen, examDiscarding bool
+	examDraftTimer                 *time.Timer
+	examDraftGeneration            uint64
 }
 
 // historyState 保存历史列表和删除确认，不复用当前考试会话。

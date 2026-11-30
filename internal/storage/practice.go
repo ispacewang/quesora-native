@@ -109,15 +109,15 @@ func (s *Store) ClearPractice(bank string) error {
 	return err
 }
 
-// DeleteResponses 在一个事务中删除指定记录，任一失败都不删除其余记录。
-func (s *Store) DeleteResponses(ids []string) error {
+// DismissWrongResponses 清除待重刷标记，保留历史作答和备注。整批更新使用同一个事务。
+func (s *Store) DismissWrongResponses(ids []string) error {
 	tx, err := s.db.Begin()
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback()
 	for _, id := range ids {
-		if _, err = tx.Exec("DELETE FROM practice WHERE question_id=?", id); err != nil {
+		if _, err = tx.Exec("UPDATE practice SET payload=json_set(payload,'$.WrongDismissed',json('true')) WHERE question_id=? AND coalesce(json_extract(payload,'$.Correct'),0)=0", id); err != nil {
 			return err
 		}
 	}

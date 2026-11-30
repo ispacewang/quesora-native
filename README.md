@@ -14,7 +14,7 @@ Quesora 的 Go + [MyGo](https://github.com/egoist/mygo) 原生 Windows 刷题应
 
 ## 下载与使用
 
-从 [Releases](https://github.com/ispacewang/quesora-native/releases) 下载 Windows 10/11 x64 安装包，或解压便携 ZIP 运行。当前为预览版。
+从 [Releases](https://github.com/ispacewang/quesora-native/releases) 下载 Windows 10/11 x64 安装包，或解压便携 ZIP 运行。
 
 安装器支持自定义目录和覆盖升级，保留题库与学习记录。点击「上传题库」导入 XLSX、XLS 或 CSV；外观、备份恢复和检查更新位于「设置」。
 

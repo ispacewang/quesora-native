@@ -16,14 +16,26 @@ import (
 )
 
 // wrongPracticeCount ignores the current bank and all type filters for the tab badge.
-func (a *app) wrongPracticeCount() int {
+func (a *app) wrongPracticeCount() int { return a.wrongCount("") }
+
+func (a *app) wrongCount(bank string) int {
 	count := 0
 	for _, q := range a.questions {
-		if r, ok := a.answers[q.ID]; ok && !r.Correct {
+		if r, ok := a.answers[q.ID]; ok && r.InWrongBook() && (bank == "" || bank == q.Bank) {
 			count++
 		}
 	}
 	return count
+}
+
+func (a *app) wrongCountForCurrentBank() int {
+	if a.onlyWrong {
+		return a.wrongPracticeCount()
+	}
+	if a.bank == "" {
+		return 0
+	}
+	return a.wrongCount(a.bank)
 }
 
 func (a *app) wrongText(markdown bool) string {
@@ -36,7 +48,7 @@ func (a *app) wrongText(markdown bool) string {
 	index := 0
 	for _, q := range a.questions {
 		r, ok := a.answers[q.ID]
-		if !ok || r.Correct || !a.inPracticeBank(q) {
+		if !ok || !r.InWrongBook() || !a.inPracticeBank(q) {
 			continue
 		}
 		index++
@@ -84,7 +96,7 @@ func (a *app) exportWrong(format string) {
 func (a *app) wrongBookData() ([]byte, int, error) {
 	items := []savedMistake{}
 	for _, q := range a.questions {
-		if r, ok := a.answers[q.ID]; a.inPracticeBank(q) && ok && !r.Correct {
+		if r, ok := a.answers[q.ID]; a.inPracticeBank(q) && ok && r.InWrongBook() {
 			items = append(items, savedMistake{q, r})
 		}
 	}
@@ -122,26 +134,56 @@ func (a *app) saveWrongBook() {
 		a.wrongSaving = false
 	}
 }
-func (a *app) clearWrong() {
+
+// openWrongClear captures the displayed scope. An empty bank means all question banks.
+func (a *app) openWrongClear(bank string) {
+	if a.wrongClearBusy || a.wrongCount(bank) == 0 {
+		return
+	}
+	a.wrongClearBank = bank
+	a.wrongClearOpen = true
+}
+
+func (a *app) confirmWrongClear() {
+	if !a.wrongClearOpen || a.wrongClearBusy {
+		return
+	}
+	bank := a.wrongClearBank
 	var ids []string
 	for _, q := range a.questions {
-		if r, ok := a.answers[q.ID]; q.Bank == a.bank && ok && !r.Correct {
-			if q.ID == a.mistakeNoteID {
-				a.practiceRevision++
-			}
-			delete(a.answers, q.ID)
+		if r, ok := a.answers[q.ID]; ok && r.InWrongBook() && (bank == "" || bank == q.Bank) {
 			ids = append(ids, q.ID)
 		}
 	}
-	a.savedWrong = false
-	a.navigate(a.index)
-	if a.store != nil {
-		s := a.store
-		a.enqueue(func() {
-			err := s.DeleteResponses(ids)
-			if err != nil {
-				a.publish(func() { a.libraryStatus = "清空错题失败：" + err.Error() })
+	finish := func(err error) {
+		a.wrongClearBusy = false
+		if err != nil {
+			a.libraryStatus = "清空错题失败：" + err.Error()
+			return
+		}
+		for _, id := range ids {
+			if r, ok := a.answers[id]; ok && !r.Correct {
+				r.WrongDismissed = true
+				a.answers[id] = r
 			}
-		})
+		}
+		a.wrongClearOpen = false
+		a.savedWrong, a.exportOpen = false, false
+		if a.onlyWrong && bank == "" {
+			a.toggleWrongPractice()
+		}
+		a.libraryStatus = fmt.Sprintf("已从错题库移除 %d 道题", len(ids))
+	}
+	if a.store == nil || len(ids) == 0 {
+		finish(nil)
+		return
+	}
+	a.wrongClearBusy = true
+	s := a.store
+	if !a.enqueue(func() {
+		err := s.DismissWrongResponses(ids)
+		a.publish(func() { finish(err) })
+	}) {
+		finish(fmt.Errorf("后台任务繁忙，请稍后重试"))
 	}
 }
