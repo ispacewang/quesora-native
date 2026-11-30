@@ -39,7 +39,7 @@ func TestUpdateNativeConfirmationAndSafeInstallHandoff(t *testing.T) {
 	a.dispatch = func(fn func()) { queue <- fn }
 	a.jobs = newLibraryJobs()
 	defer a.jobs.close()
-	c, err := updater.SelectRelease([]updater.Release{updateFixture("0.99.0-preview.1")}, buildinfo.Version)
+	c, err := updater.SelectRelease([]updater.Release{updateFixture("0.99.0")}, buildinfo.Version)
 	if err != nil {
 		t.Fatal(err)
 	}

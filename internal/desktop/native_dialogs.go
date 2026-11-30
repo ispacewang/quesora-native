@@ -72,6 +72,21 @@ func (a *app) libraryDialogs(c *ui.Context) {
 		})
 		control(c, "close-import-x", "", closeIcon, ghostButton, a.closeImport).Label("关闭弹窗").Absolute().Right(16).Top(16).Size(16, 16).Padding(0)
 	}).Width(width).Radius(cornerRadius(c, 120)).Padding(24).Border(1, t.Border)
+	nativeModal(c.Key("clear-wrong-dialog"), &a.wrongClearOpen, func() {
+		scope := "所有题库的错题"
+		if a.wrongClearBank != "" {
+			scope = "「" + a.wrongClearBank + "」的错题"
+		}
+		ui.Text(c, "清空错题库？").FontSize(18).FontWeight(600)
+		ui.Text(c, scope+"将从待重刷列表移除，原题库、答题统计和备注会保留。").
+			FillWidth().FontSize(14).LineHeight(1.55).TextColor(t.TextMuted)
+		ui.Row(c).FillWidth().Justify(ui.End).Gap(8).Children(func() {
+			control(c, "cancel-clear", "取消", nil, outlineButton, func() { a.wrongClearOpen = false }).
+				Label("取消清空错题").Disabled(a.wrongClearBusy)
+			control(c, "confirm-clear", "确认清空", nil, primaryButton, a.confirmWrongClear).
+				Label("确认清空错题").Background(ui.Hex("#a44740")).TextColor(ui.Hex("#fff6f3")).Disabled(a.wrongClearBusy)
+		})
+	}).Width(460)
 	nativeModal(c.Key("delete-dialog"), &a.deleteOpen, func() {
 		ui.Column(c).FillWidth().Gap(16).Children(func() {
 			ui.Text(c, "删除题库").FontSize(18).FontWeight(600)

@@ -15,6 +15,7 @@ import (
 
 func (a *app) examDialogs(c *ui.Context) {
 	a.examSetupDialog(c)
+	a.examResumeDialog(c)
 	nativeModal(c.Key("exam-submit"), &a.examSubmitOpen, func() {
 		ui.Text(c, "交卷确认").FontSize(18).FontWeight(600)
 		ui.Text(c, "交卷后立即判分。").FontSize(14)
@@ -23,6 +24,7 @@ func (a *app) examDialogs(c *ui.Context) {
 			control(c, "confirm", "确定", nil, primaryButton, func() {
 				if a.exam != nil {
 					a.exam.submit(time.Now())
+					a.persistExamDraft()
 				}
 				a.examSubmitOpen = false
 				a.examMessage = ""
@@ -31,10 +33,16 @@ func (a *app) examDialogs(c *ui.Context) {
 	}).Width(440)
 	nativeModal(c.Key("exam-exit"), &a.examExitOpen, func() {
 		ui.Text(c, "确认退出").FontSize(18).FontWeight(600)
-		ui.Text(c, "退出后本次答题不保存。").FontSize(14)
+		ui.Text(c, "确认退出后会清除本次考试进度。").FillWidth().FontSize(14)
 		ui.Row(c).FillWidth().Justify(ui.End).Gap(8).Children(func() {
 			control(c, "cancel", "取消", nil, outlineButton, func() { a.examExitOpen = false })
-			control(c, "exit", "退出", nil, primaryButton, func() { a.exam = nil; a.examExitOpen = false; a.examSubmitOpen = false; a.examMessage = "" }).Label("确认退出考试")
+			control(c, "exit", "退出", nil, primaryButton, func() {
+				e := a.exam
+				if e == nil {
+					e = a.pendingExam
+				}
+				a.discardExam(e)
+			}).Label("确认退出考试").Disabled(a.examDiscarding || a.examSaving)
 		})
 	}).Width(440)
 }
@@ -102,7 +110,7 @@ func (a *app) examView(c *ui.Context) {
 											fg = t.AccentText
 											border = t.Accent
 										}
-										ui.ButtonBase(c.Key(fmt.Sprint(idx))).Label(fmt.Sprintf("考试第%d题", idx+1)).Size(28, 28).Radius(cornerRadius(c, 28)).Border(1, border).Background(bg).OnClick(func() { e.Current = idx; e.preview = false; a.examMessage = "" }).Center().Children(func() {
+										ui.ButtonBase(c.Key(fmt.Sprint(idx))).Label(fmt.Sprintf("考试第%d题", idx+1)).Size(28, 28).Radius(cornerRadius(c, 28)).Border(1, border).Background(bg).OnClick(func() { a.selectExamQuestion(idx) }).Center().Children(func() {
 											ui.Text(c, fmt.Sprint(idx+1)).FontSize(11).TextColor(fg)
 											if e.Important[idx] {
 												img := importantShield
@@ -131,6 +139,13 @@ func (a *app) examView(c *ui.Context) {
 		})
 	})
 }
+func (a *app) selectExamQuestion(index int) {
+	a.exam.Current = index
+	a.exam.preview = false
+	a.examMessage = ""
+	a.scheduleExamDraft()
+}
+
 func (a *app) examQuestion(c *ui.Context, e *examSession) {
 	t := c.Theme()
 	idx := e.Current
@@ -154,7 +169,7 @@ func (a *app) examQuestion(c *ui.Context, e *examSession) {
 			if e.Marked[idx] {
 				label = "★ 已标记"
 			}
-			control(c, "mark", label, nil, ghostButton, func() { e.Marked[idx] = !e.Marked[idx] }).Label("标记疑题")
+			control(c, "mark", label, nil, ghostButton, func() { e.Marked[idx] = !e.Marked[idx]; a.scheduleExamDraft() }).Label("标记疑题")
 		})
 		mathText(c, q.Prompt, 16, t.Text).FontWeight(600).LineHeight(1.625).FillWidth().Margin(0, 0, 32, 0)
 		questionDiagram(c, q, true)
@@ -164,7 +179,7 @@ func (a *app) examQuestion(c *ui.Context, e *examSession) {
 				ui.Spacer(c)
 				control(c, "preview", "预览", eyeIcon, ghostButton, func() { e.preview = !e.preview })
 			})
-			ui.TextArea(c.Key("exam-text"), &r.Text).Label("考试填写答案").FillWidth().Height(110).FontSize(14).LineHeight(1.5).Padding(8, 12).Radius(cornerRadius(c, 80)).Placeholder("输入你的答案...").Background(t.Background).Border(1, t.Border)
+			ui.TextArea(c.Key("exam-text"), &r.Text).Label("考试填写答案").FillWidth().Height(110).FontSize(14).LineHeight(1.5).Padding(8, 12).Radius(cornerRadius(c, 80)).Placeholder("输入你的答案...").Background(t.Background).Border(1, t.Border).OnChange(a.scheduleExamDraft)
 			if e.preview {
 				mathText(c, r.Text, 14, t.Text).FillWidth().Radius(cornerRadius(c, 80)).Padding(12).LineHeight(1.625).Border(1, t.Border).Margin(8, 0, 0, 0)
 			}
@@ -178,7 +193,7 @@ func (a *app) examQuestion(c *ui.Context, e *examSession) {
 						bg = t.Accent.Alpha(.05)
 						fg = t.Accent
 					}
-					ui.ButtonBase(c.Key(fmt.Sprint(display))).Label(fmt.Sprintf("考试选项%c. %s", rune('A'+display), q.Options[original])).FillWidth().MinHeight(46).Padding(10, 14).Radius(cornerRadius(c, 46)).Background(bg).Border(1, border).OnClick(func() { e.choose(original); a.examMessage = "" }).Children(func() {
+					ui.ButtonBase(c.Key(fmt.Sprint(display))).Label(fmt.Sprintf("考试选项%c. %s", rune('A'+display), q.Options[original])).FillWidth().MinHeight(46).Padding(10, 14).Radius(cornerRadius(c, 46)).Background(bg).Border(1, border).OnClick(func() { e.choose(original); a.examMessage = ""; a.scheduleExamDraft() }).Children(func() {
 						ui.Row(c).FillWidth().Gap(12).AlignItems(ui.Start).Children(func() {
 							lb, lf := ui.Transparent, t.TextMuted
 							if selected {
@@ -196,8 +211,8 @@ func (a *app) examQuestion(c *ui.Context, e *examSession) {
 			ui.Text(c, a.examMessage).FontSize(12).TextColor(t.Danger).Margin(12, 0, 0, 0)
 		}
 		ui.Row(c).FillWidth().Margin(32, 0, 0, 0).Gap(8).Children(func() {
-			control(c, "prev", "上一题", nil, outlineButton, func() { e.Current--; e.preview = false; a.examMessage = "" }).Height(40).Disabled(idx == 0)
-			control(c, "next", "下一题", nil, outlineButton, func() { e.Current++; e.preview = false; a.examMessage = "" }).Height(40).Disabled(idx == len(e.Questions)-1)
+			control(c, "prev", "上一题", nil, outlineButton, func() { a.selectExamQuestion(idx - 1) }).Height(40).Disabled(idx == 0)
+			control(c, "next", "下一题", nil, outlineButton, func() { a.selectExamQuestion(idx + 1) }).Height(40).Disabled(idx == len(e.Questions)-1)
 			ui.Spacer(c)
 			control(c, "submit", "交卷", nil, primaryButton, a.requestExamSubmit).Height(40)
 		})

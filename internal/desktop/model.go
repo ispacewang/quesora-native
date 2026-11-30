@@ -58,7 +58,7 @@ func (a *app) visible() []domain.Question {
 		}
 		if a.onlyWrong {
 			r, ok := a.answers[q.ID]
-			if !ok || r.Correct && q.ID != a.attemptAnsweredID {
+			if !ok || r.WrongDismissed || r.Correct && q.ID != a.attemptAnsweredID {
 				continue
 			}
 		}

@@ -161,6 +161,10 @@ func (e *examSession) gradeText() string {
 	return "继续努力，你可以的！"
 }
 func (a *app) openExamSetup() {
+	if a.pendingExam != nil {
+		a.examResumeOpen = true
+		return
+	}
 	a.paper = nil
 	a.examForm = examSettings{Bank: a.bank, Minutes: 60, Counts: [5]float64{40, 30, 30, 0, 0}}
 	a.examSetupOpen = true
@@ -180,6 +184,7 @@ func (a *app) startExam() {
 	a.exam = e
 	a.examSetupOpen = false
 	a.examMessage = ""
+	a.persistExamDraft()
 }
 func (a *app) requestExamSubmit() {
 	if a.exam == nil || a.exam.Submitted {
@@ -187,10 +192,12 @@ func (a *app) requestExamSubmit() {
 	}
 	a.exam.tick(time.Now())
 	if a.exam.Submitted {
+		a.persistExamDraft()
 		return
 	}
 	if i := a.exam.firstMissing(); i >= 0 {
 		a.exam.Current = i
+		a.scheduleExamDraft()
 		a.examMessage = fmt.Sprintf("第 %d 题未作答", i+1)
 		return
 	}
@@ -210,7 +217,7 @@ func (a *app) exitExam() {
 // saveExam 在 UI 线程捕获完整 JSON 快照，再串行落库；只有成功保存后才标记为 Saved。
 func (a *app) saveExam() {
 	e := a.exam
-	if e == nil || !e.Submitted || e.Saved || a.examSaving {
+	if e == nil || !e.Submitted || e.Saved || a.examSaving || a.examDiscarding {
 		return
 	}
 	if a.store == nil {
@@ -223,9 +230,10 @@ func (a *app) saveExam() {
 		return
 	}
 	s, id := a.store, e.ID
+	a.stopExamDraftTimer()
 	a.examSaving = true
 	if !a.enqueue(func() {
-		err := s.SetSetting("exam:"+id, string(data))
+		err := s.SaveExamResult(id, string(data))
 		a.publish(func() {
 			a.examSaving = false
 			if err != nil {

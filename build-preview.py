@@ -15,7 +15,7 @@ from qa.installer import build_installer
 
 ROOT = pathlib.Path(__file__).resolve().parent
 VERSION_RE = r"[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z]+(?:[.-][0-9A-Za-z]+)*)?"
-SCENES = ["ai-settings", "ai-beta-off", "ai-generate", "ai-preview", "ai-diagnose", "restore", "update", "release-notes", "settings", "history", "math", "math-exam", "media", "media-exam", "share", "share-card", "empty", "unselected", "multi", "judge", "fill", "short", "selected", "correct", "wrong", "wrong-library", "import-preview", "mistake-note", "important", "exam", "exam-result", "exam-setup", "exam-setup-empty", "many-banks"]
+SCENES = ["ai-settings", "ai-beta-off", "ai-generate", "ai-preview", "ai-diagnose", "restore", "update", "release-notes", "settings", "history", "math", "math-exam", "media", "media-exam", "share", "share-card", "empty", "unselected", "multi", "judge", "fill", "short", "selected", "correct", "wrong", "wrong-library", "wrong-clear", "exam-resume", "import-preview", "mistake-note", "important", "exam", "exam-result", "exam-setup", "exam-setup-empty", "many-banks"]
 
 
 def build_version(value):
@@ -85,6 +85,7 @@ def build(stage, distribution, version, env, installer=False, iscc=None):
               ("mistake-note-dark", ["-scene", "mistake-note", "-dark"]),
               ("settings-dark", ["-scene", "settings", "-dark"]), ("ai-settings-dark", ["-scene", "ai-settings", "-dark"])]
     scenes += [("rounded", ["-rounded"]), ("rounded-dark", ["-rounded", "-dark"]),
+               ("wrong-rounded", ["-scene", "wrong", "-rounded"]), ("wrong-rounded-dark", ["-scene", "wrong", "-rounded", "-dark"]),
                ("settings-rounded", ["-scene", "settings", "-rounded"]),
                ("settings-rounded-dark", ["-scene", "settings", "-rounded", "-dark"]),
                ("exam-setup-rounded", ["-scene", "exam-setup", "-rounded"]),

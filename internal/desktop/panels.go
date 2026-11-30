@@ -87,16 +87,20 @@ func (a *app) typeCounts(kind string) (good, bad int) {
 }
 func (a *app) wrongPanel(c *ui.Context) {
 	t := c.Theme()
-	_, bad := a.counts()
+	bad := a.wrongCountForCurrentBank()
 	ui.Column(c.Key("wrong-content")).Fill().Padding(16).Children(func() {
 		ui.Row(c).FillWidth().Padding(0, 0, 12, 0).Margin(0, 0, 12, 0).BorderWidth(0, 0, 1, 0).BorderColor(t.Border.Alpha(.5)).AlignItems(ui.Center).Children(func() {
 			ui.Text(c, "错题本").FontSize(12).FontWeight(600).TextColor(t.TextMuted)
 			ui.Spacer(c)
 			if bad > 0 {
 				ui.Text(c, fmt.Sprintf("%d 题", bad)).FontSize(11).TextColor(t.TextMuted)
-				if !a.onlyWrong {
-					control(c, "clear-wrong", "清空", nil, ghostButton, a.clearWrong).Height(20).Padding(0, 4)
-				}
+				control(c, "clear-wrong", "清空", nil, ghostButton, func() {
+					bank := a.bank
+					if a.onlyWrong {
+						bank = ""
+					}
+					a.openWrongClear(bank)
+				}).Height(20).Padding(0, 4).Disabled(a.wrongClearBusy)
 			}
 		})
 		if bad == 0 {
@@ -110,7 +114,7 @@ func (a *app) wrongPanel(c *ui.Context) {
 				ui.Column(c).FillWidth().Gap(8).Children(func() {
 					for _, q := range a.questions {
 						r, ok := a.answers[q.ID]
-						if !ok || r.Correct || !a.inPracticeBank(q) {
+						if !ok || !r.InWrongBook() || !a.inPracticeBank(q) {
 							continue
 						}
 						ui.ButtonBase(c.Key("review-"+q.ID)).Label("查看解析").FillWidth().Padding(12, 0).BorderWidth(0, 0, 1, 0).BorderColor(t.Border.Alpha(.3)).OnClick(func() {

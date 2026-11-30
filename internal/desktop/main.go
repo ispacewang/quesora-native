@@ -135,6 +135,9 @@ func Run() {
 		}
 	}
 	if initErr == nil {
+		if err := a.loadExamDraft(); err != nil {
+			a.libraryStatus = "考试进度读取失败：" + err.Error()
+		}
 		if err := a.prepareReleaseNotes(buildinfo.Version, existingDatabase); err != nil {
 			log.Print("更新公告版本记录失败：", err)
 		}
@@ -181,8 +184,10 @@ func Run() {
 			if a.updates.cancel != nil {
 				a.updates.cancel()
 			}
+			a.stopExamDraftTimer()
 			if !a.restoreBusy {
 				a.persistPreferences()
+				a.persistExamDraft()
 			}
 			a.closed = true
 		})

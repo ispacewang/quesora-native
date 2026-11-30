@@ -22,7 +22,10 @@ func TestUpdateRecentCheckPreservesCandidateWithoutMoreTraffic(t *testing.T) {
 	queue := make(chan func(), 8)
 	a.dispatch = func(f func()) { queue <- f }
 	calls := 0
-	candidate, _ := updater.SelectRelease([]updater.Release{updateFixture("0.99.0-preview.1")}, buildinfo.Version)
+	candidate, err := updater.SelectRelease([]updater.Release{updateFixture("0.99.0")}, buildinfo.Version)
+	if err != nil || candidate == nil {
+		t.Fatal("missing update fixture", err)
+	}
 	a.updates.fetch = func(context.Context) (*updater.Candidate, error) { calls++; return candidate, nil }
 	a.checkForUpdate()
 	drainUpdate(t, a, queue)

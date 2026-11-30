@@ -158,6 +158,16 @@ $\sum_{i=1}^{4} i^2=1^2+2^2+3^2+4^2$`
 	case "wrong":
 		a.choose(0)
 		a.submit()
+	case "wrong-clear":
+		a.answers[a.questions[0].ID] = domain.Response{Choice: 1}
+		a.toggleWrongPractice()
+		a.openWrongClear("")
+	case "exam-resume":
+		e, err := newExamSession(a.questions, examSettings{Bank: a.bank, Minutes: 30, Counts: [5]float64{1, 1, 1, 1, 1}}, a.starred, time.Now().Add(-4*time.Minute))
+		if err == nil {
+			e.Responses[0].Choice = e.Questions[0].Answer
+			a.pendingExam, a.examResumeOpen = e, true
+		}
 	case "wrong-library":
 		a.answers[a.questions[0].ID] = domain.Response{Choice: 1}
 		a.answers["c1"] = domain.Response{Choice: 1}

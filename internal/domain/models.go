@@ -14,10 +14,14 @@ type Question struct {
 // Response 保存一次提交及其显示顺序；Choice 使用原始选项位掩码。
 // OptionOrder 使历史回顾和导出能重现提交时的选项字母。
 type Response struct {
-	OptionOrder   []int `json:",omitempty"`
-	Choice        uint
-	Text          string
-	AIExplanation string `json:",omitempty"`
-	Note          string `json:",omitempty"`
-	Correct       bool
+	OptionOrder    []int `json:",omitempty"`
+	Choice         uint
+	Text           string
+	AIExplanation  string `json:",omitempty"`
+	Note           string `json:",omitempty"`
+	Correct        bool
+	WrongDismissed bool `json:",omitempty"`
 }
+
+// InWrongBook reports whether a submitted response still needs mistake review.
+func (r Response) InWrongBook() bool { return !r.Correct && !r.WrongDismissed }
