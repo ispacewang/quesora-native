@@ -2,9 +2,10 @@ package desktop
 
 import (
 	"encoding/json"
+	"testing"
+
 	"github.com/egoist/mygo/ui"
 	"github.com/ispacewang/quesora-native/internal/domain"
-	"testing"
 )
 
 func TestExamRetryKeepsHistoryAndOriginalOrder(t *testing.T) {

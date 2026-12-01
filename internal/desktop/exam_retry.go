@@ -2,6 +2,7 @@ package desktop
 
 import (
 	"fmt"
+
 	"github.com/egoist/mygo/ui"
 	"github.com/ispacewang/quesora-native/internal/domain"
 )
