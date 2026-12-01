@@ -52,7 +52,7 @@ func (a *app) stats(c *ui.Context) {
 			ui.Progress(c, float64(rate)/100).FillWidth().Height(4)
 			ui.Column(c).FillWidth().Gap(6).Children(func() { ui.Text(c, "题型正确率").FontSize(10).FontWeight(600).TextColor(t.TextMuted); a.radar(c) })
 			ui.Column(c).FillWidth().Gap(6).Children(func() {
-				ui.Text(c, "题型明细").FontSize(10).FontWeight(600).TextColor(t.TextMuted)
+				ui.Text(c, "题型明细 · 正确 / 错误").FontSize(10).FontWeight(600).TextColor(t.TextMuted)
 				for _, kind := range []string{"单选题", "多选题", "判断题", "简答题", "填空题"} {
 					correct, wrong := a.typeCounts(kind)
 					if correct+wrong == 0 {

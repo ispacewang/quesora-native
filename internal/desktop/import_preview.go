@@ -13,11 +13,14 @@ import (
 )
 
 type importPreview struct {
-	filename    string
-	result      importer.Result
-	total       int
-	counts      []map[string]int
-	warningPage int
+	filename        string
+	result          importer.Result
+	total           int
+	counts          []map[string]int
+	warningPage     int
+	byKind          bool
+	expanded        int // sample position + 1, zero when collapsed
+	representatives [][]int
 }
 
 func newImportPreview(filename string, result importer.Result) *importPreview {
@@ -25,9 +28,14 @@ func newImportPreview(filename string, result importer.Result) *importPreview {
 	for i, bank := range result.Banks {
 		p.total += len(bank.Questions)
 		counts := make(map[string]int)
-		for _, q := range bank.Questions {
+		var first []int
+		for pos, q := range bank.Questions {
+			if counts[q.Kind] == 0 {
+				first = append(first, pos)
+			}
 			counts[q.Kind]++
 		}
+		p.representatives = append(p.representatives, first)
 		p.counts[i] = counts
 	}
 	return p
@@ -43,6 +51,7 @@ func (a *app) importPreviewView(c *ui.Context, p *importPreview) {
 			for i, item := range p.result.Banks {
 				if menu.Item(fmt.Sprintf("%s（%d 题）", item.Name, len(item.Questions))).Checked(i == a.importPreviewBank).Chosen() {
 					a.importPreviewBank = i
+					p.expanded = 0
 				}
 			}
 		})
@@ -78,23 +87,66 @@ func (a *app) importPreviewView(c *ui.Context, p *importPreview) {
 					}
 				})
 			}
-			ui.Text(c, "样题").FontSize(12).FontWeight(600)
-			for _, q := range bank.Questions[:min(3, len(bank.Questions))] {
+			ui.Row(c).FillWidth().AlignItems(ui.Center).Children(func() {
+				ui.Text(c, "样题").FontSize(12).FontWeight(600)
+				ui.Spacer(c)
+				label := "每种题型看一道"
+				if p.byKind {
+					label = "查看前 3 题"
+				}
+				control(c, "sample-mode", label, nil, outlineButton, func() { p.byKind = !p.byKind; p.expanded = 0 })
+			})
+			positions := []int{0, 1, 2}[:min(3, len(bank.Questions))]
+			if p.byKind {
+				positions = p.representatives[a.importPreviewBank]
+			}
+			for _, pos := range positions {
+				q := bank.Questions[pos]
+				full := p.expanded == pos+1
 				ui.Column(c).FillWidth().Gap(4).Padding(10, 12).Border(1, t.Border.Alpha(.5)).Radius(cornerRadius(c, 64)).Children(func() {
 					ui.Text(c, fmt.Sprintf("%s · 原表第 %v 行", q.Kind, q.Meta["来源行"])).FontSize(10).TextColor(t.TextMuted)
-					ui.Text(c, q.Prompt).FillWidth().SingleLine().FontSize(13).FontWeight(500)
+					if full {
+						mathText(c, q.Prompt, 14, t.Text).FillWidth()
+						questionDiagram(c, q, false)
+					} else {
+						ui.Text(c, q.Prompt).FillWidth().SingleLine().FontSize(13).FontWeight(500)
+					}
 					if len(q.Options) > 0 {
 						options := make([]string, len(q.Options))
 						for i, option := range q.Options {
 							options[i] = fmt.Sprintf("%c. %s", rune('A'+i), option)
 						}
-						ui.Text(c, strings.Join(options, "   ")).FillWidth().SingleLine().FontSize(11).TextColor(t.TextMuted)
+						if full {
+							for _, option := range options {
+								mathText(c, option, 13, t.Text).FillWidth()
+							}
+						} else {
+							ui.Text(c, strings.Join(options, "   ")).FillWidth().SingleLine().FontSize(11).TextColor(t.TextMuted)
+						}
 					}
 					answer := q.TextAnswer
 					if !domain.IsTextQuestion(q) {
 						answer = domain.Letters(q.Answer)
 					}
-					ui.Text(c, "答案："+answer).FillWidth().SingleLine().FontSize(11).TextColor(t.Success)
+					if full {
+						mathTextPrefix(c, "答案：", answer, 13, t.Success, 300).FillWidth()
+						if q.Explanation != "" {
+							mathTextPrefix(c, "解析：", q.Explanation, 13, t.TextMuted, 300).FillWidth()
+						}
+					} else {
+						ui.Text(c, "答案："+answer).FillWidth().SingleLine().FontSize(11).TextColor(t.Success)
+					}
+					label := "展开完整题目"
+					if full {
+						label = "收起题目"
+					}
+					control(c, fmt.Sprint("sample-", pos), label, nil, ghostButton, func() {
+						if full {
+							p.expanded = 0
+						} else {
+							p.expanded = pos + 1
+						}
+					}).AlignSelf(ui.Start)
 				})
 			}
 		})

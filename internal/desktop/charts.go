@@ -3,6 +3,7 @@
 package desktop
 
 import (
+	"fmt"
 	"math"
 
 	"github.com/egoist/mygo/ui"
@@ -46,7 +47,15 @@ func (a *app) radar(c *ui.Context) {
 			values = append(values, float32(g)/float32(g+b))
 		}
 	}
-	if len(kinds) == 0 {
+	if len(kinds) < 3 {
+		for i, kind := range kinds {
+			good, bad := a.typeCounts(kind)
+			ui.Row(c.Key(kind)).FillWidth().AlignItems(ui.Center).Gap(8).Children(func() {
+				caption(c, kind)
+				ui.Progress(c, float64(values[i])).Grow(1).Height(4)
+				ui.Text(c, fmt.Sprintf("%d/%d", good, good+bad)).FontSize(12).TextColor(t.TextMuted)
+			})
+		}
 		return
 	}
 	ui.Box(c.Key("radar")).FillWidth().Height(160).Label("题型正确率雷达图").Draw(func(p *ui.Painter, r ui.Rect) {

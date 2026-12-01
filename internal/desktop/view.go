@@ -10,10 +10,11 @@ import (
 
 const titleHeight float32 = 44
 const toolbarHeight float32 = 40.667
+const practiceFooterHeight float32 = 48
 
 // view 在一次原生构建内组装页面和对话框；快捷键只有在对应练习作用域可用时才注册。
 func (a *app) view(c *ui.Context) {
-	practiceBlocked := a.updates.notesOpen || a.share.open || a.ai.Open || a.exam != nil || a.examSetupOpen || a.examResumeOpen || a.examExitOpen || a.historyOpen || a.settingsOpen ||
+	practiceBlocked := a.retryOpen || a.updates.notesOpen || a.share.open || a.ai.Open || a.exam != nil || a.examSetupOpen || a.examResumeOpen || a.examExitOpen || a.historyOpen || a.settingsOpen ||
 		a.restoreOpen || a.restoreBusy || a.updates.confirmOpen || a.updates.installing ||
 		a.importOpen || a.deleteOpen || a.wrongClearOpen || a.wrongClearBusy || a.helpOpen || a.resetPracticeOpen || a.finishOpen
 	a.updateQuickAdvance(c, practiceBlocked)
@@ -51,15 +52,16 @@ func (a *app) view(c *ui.Context) {
 				if leftVisible {
 					ui.Column(c.Key("stats")).Label("统计侧栏").Width(260).Shrink(0).BorderWidth(0, 1, 0, 0).BorderColor(t.Border.Alpha(.5)).Children(func() { a.stats(c) })
 				}
-				ui.Column(c.Key("quiz")).Label("答题主区域").Grow(1).MinWidth(0).Children(func() { a.quiz(c) })
+				ui.Column(c.Key("quiz")).Label("答题主区域").Grow(1).MinWidth(0).Children(func() {
+					ui.Box(c.Key("practice-viewport")).Label("题目滚动区域").FillWidth().Grow(1).MinHeight(0).Clip().Children(func() { a.quiz(c) })
+					ui.Row(c.Key("panel-controls")).FillWidth().Height(practiceFooterHeight).Shrink(0).AlignItems(ui.Center).Justify(ui.Center).Gap(8).Children(func() {
+						a.panelToggle(c, true)
+						a.panelToggle(c, false)
+					})
+				})
 				if rightVisible {
 					ui.Column(c.Key("wrong")).Label("错题侧栏").Width(340).Shrink(0).BorderWidth(0, 0, 0, 1).BorderColor(t.Border.Alpha(.5)).Children(func() { a.wrongPanel(c) })
 				}
-				ui.Row(c.Key("floating-controls")).Absolute().Left(0).Right(0).Bottom(24).Height(34).Justify(ui.Center).Gap(8).Children(func() {
-
-					a.panelToggle(c, true)
-					a.panelToggle(c, false)
-				})
 			})
 		}
 	})
@@ -72,6 +74,7 @@ func (a *app) view(c *ui.Context) {
 	a.aiDialogs(c)
 	a.shareDialog(c)
 	a.releaseNotesDialog(c)
+	a.examRetryDialog(c)
 	if a.libraryStatus != "" && a.libraryStatus != "题库与答题记录自动保存" && a.libraryStatus != a.toastLast {
 		a.toastLast = a.libraryStatus
 		c.Toast(a.libraryStatus)
@@ -88,7 +91,7 @@ func (a *app) view(c *ui.Context) {
 	nativeModal(c.Key("help-dialog"), &a.helpOpen, func() {
 		ui.Column(c).Gap(16).FillWidth().Children(func() {
 			ui.Text(c, "功能引导").FontSize(18).FontWeight(600)
-			ui.Text(c, "选择题库后开始答题。可在题卡右上方筛选题型，使用下方悬浮按钮展开统计与错题本。").FillWidth().LineHeight(1.6)
+			ui.Text(c, "选择题库后开始答题。可在题卡右上方筛选题型，使用底部按钮展开统计与错题本。").FillWidth().LineHeight(1.6)
 			control(c, "reset", "重新练习", nil, outlineButton, func() { a.helpOpen = false; a.resetPracticeOpen = true })
 			control(c, "help-close", "知道了", nil, primaryButton, func() { a.helpOpen = false })
 		})

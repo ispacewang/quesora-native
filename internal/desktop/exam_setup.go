@@ -60,12 +60,13 @@ func (a *app) examSetupDialog(c *ui.Context) {
 							}
 						})
 						if status.Shortage {
-							ui.Text(c, "题量不足时取该题型的全部题目。").FontSize(11).TextColor(t.TextMuted).FillWidth().LineHeight(1.5)
+							ui.Text(c, fmt.Sprintf("按当前题库可抽取 %d 题，题量不足的题型将全部抽取。", status.Actual)).FontSize(11).TextColor(t.TextMuted).FillWidth().LineHeight(1.5)
 						}
 					})
 					ui.Column(c).FillWidth().Gap(8).Children(func() {
 						ui.Text(c, "时长（分钟）").FontSize(13).FontWeight(500)
 						examNumberField(c.Key("exam-minutes"), "考试时长", &a.examForm.Minutes, 1, 180, "分钟", a.examFormEdited)
+						ui.Text(c, "若试卷含重要题，答错或未答将使综合成绩归零。").FillWidth().FontSize(12).TextColor(t.TextMuted)
 						ui.Text(c, "可设置 1–180 分钟").FontSize(11).TextColor(t.TextMuted)
 					})
 				})
@@ -85,7 +86,7 @@ func (a *app) examSetupDialog(c *ui.Context) {
 				})
 				ui.Spacer(c)
 				control(c, "cancel", "取消", nil, outlineButton, func() { a.examSetupOpen = false }).Height(36).MinWidth(64).Padding(0, 14).Center()
-				control(c, "start", "开始考试", nil, primaryButton, a.startExam).Label("开始考试").Height(36).MinWidth(92).Padding(0, 16).Center().Disabled(a.paperBusy || !status.Valid)
+				control(c, "start", fmt.Sprintf("开始考试 · %d 题", status.Actual), nil, primaryButton, a.startExam).Label("开始考试").Height(36).MinWidth(92).Padding(0, 16).Center().Disabled(a.paperBusy || !status.Valid)
 			})
 		})
 		dialogClose(c, "setup-close", &a.examSetupOpen)

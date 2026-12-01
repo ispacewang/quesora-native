@@ -43,6 +43,18 @@ func TestPracticeFlow(t *testing.T) {
 		t.Fatal("wrong-answer navigation")
 	}
 }
+func TestPracticeFeedbackAndPanelControlsHaveSeparateSpace(t *testing.T) {
+	for _, size := range [][2]int{{1450, 800}, {800, 500}} {
+		a := newApp()
+		a.configureScene("wrong")
+		tt := ui.NewTester(a.view, size[0], size[1])
+		box, ok := tt.Find("题目滚动区域")
+		toggle, found := tt.Find("切换统计面板")
+		if !ok || !found || box.Y+box.H > toggle.Y || toggle.Y+toggle.H > float32(size[1]) {
+			t.Fatalf("viewport overlaps controls at %v: %+v %+v", size, box, toggle)
+		}
+	}
+}
 func TestFiltersThemeAndPanels(t *testing.T) {
 	a := newApp()
 	tt := ui.NewTester(a.view, 1450, 860)
