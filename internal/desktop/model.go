@@ -149,7 +149,7 @@ func (a *app) recordPracticeAnswer(q domain.Question, r domain.Response) {
 	a.attemptAnsweredID = q.ID
 	a.reviewedQuestionID = ""
 	a.notice = ""
-	a.quickFeedbackPending = a.quick
+	a.quickFeedbackPending = a.quick && (r.Correct || !a.quickPauseWrong)
 }
 
 // counts 统计当前题库的最近提交结果；未答题不计入正确或错误数量。

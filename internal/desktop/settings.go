@@ -142,6 +142,7 @@ func (a *app) settingsDialog(c *ui.Context) {
 				settingRow(c, "重新作答", "重新进入已答题时隐藏旧答案，提交后更新记录。", a.repeatPractice, a.toggleRepeatPractice)
 				settingRow(c, "随机题序", "本轮随机排列题目，一轮内不重复。", a.random, a.toggleRandom)
 				settingRow(c, "速刷", quickModeHint, a.quick, a.toggleQuick)
+				settingRow(c, "速刷答错时停留", "答错后读解析或写备注，按空格继续。", a.quickPauseWrong, func() { a.quickPauseWrong = !a.quickPauseWrong; a.persistPreferences() })
 				settingRow(c, "打乱选项", "随机调整选择题的选项顺序。", a.shuffle, a.toggleShuffle)
 				line(c)
 				a.updateSection(c)

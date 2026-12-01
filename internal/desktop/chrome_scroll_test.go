@@ -94,9 +94,9 @@ func TestChromeVersionAndPracticeModeTooltips(t *testing.T) {
 			t.Fatal("AI placeholder still visible")
 		}
 		for label, tip := range map[string]string{
-			"随机": "开启后随机排列题目顺序，一轮内不重复；关闭后按原顺序练习。",
-			"速刷": quickModeHint,
-			"打乱": "开启后打乱选择题的选项顺序；关闭后恢复原顺序，正确答案随选项同步。",
+			"随机题序": "开启后随机排列题目顺序，一轮内不重复；关闭后按原顺序练习。",
+			"速刷":   quickModeHint,
+			"打乱选项": "开启后打乱选择题的选项顺序；关闭后恢复原顺序，正确答案随选项同步。",
 		} {
 			r, found := tt.Find(label)
 			if !found {

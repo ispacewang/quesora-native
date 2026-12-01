@@ -93,7 +93,7 @@ func TestExamSetupSummaryAndValidation(t *testing.T) {
 	a := newApp()
 	a.openExamSetup()
 	tt := ui.NewTester(a.view, 1450, 800)
-	if !tt.HasText("实际抽取 5 题") || !tt.HasText("题量不足时取该题型的全部题目。") {
+	if !tt.HasText("实际抽取 5 题") || !tt.HasText("按当前题库可抽取 5 题，题量不足的题型将全部抽取。") {
 		t.Fatal("missing actual paper explanation")
 	}
 	a.examForm.Counts = [5]float64{}

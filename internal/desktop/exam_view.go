@@ -150,7 +150,6 @@ func (a *app) examQuestion(c *ui.Context, e *examSession) {
 	t := c.Theme()
 	idx := e.Current
 	q := e.Questions[idx]
-	r := &e.Responses[idx]
 	ui.Column(c.Key("exam-question"+q.ID)).FillWidth().MaxWidth(740).AlignSelf(ui.Center).Padding(32, 28).Children(func() {
 		ui.Row(c).FillWidth().Gap(8).AlignItems(ui.Center).Wrap().Margin(0, 0, 24, 0).Children(func() {
 			ui.Text(c, fmt.Sprintf("第 %d 题", idx+1)).FontSize(16).FontWeight(600).TextColor(t.Accent)
@@ -164,7 +163,7 @@ func (a *app) examQuestion(c *ui.Context, e *examSession) {
 				}
 			}
 			ui.Spacer(c)
-			shareQuestionButton(c, "share-exam", func() { a.openShare(q, domain.ResponseOrder(q, *r)) })
+			shareQuestionButton(c, "share-exam", func() { a.openShare(q, domain.ResponseOrder(q, e.Responses[idx])) })
 			label := "☆ 标记"
 			if e.Marked[idx] {
 				label = "★ 已标记"
@@ -173,40 +172,7 @@ func (a *app) examQuestion(c *ui.Context, e *examSession) {
 		})
 		mathText(c, q.Prompt, 16, t.Text).FontWeight(600).LineHeight(1.625).FillWidth().Margin(0, 0, 32, 0)
 		questionDiagram(c, q, true)
-		if domain.IsTextQuestion(q) {
-			ui.Row(c).FillWidth().Children(func() {
-				ui.Text(c, "输入答案").FontSize(10).TextColor(t.TextMuted)
-				ui.Spacer(c)
-				control(c, "preview", "预览", eyeIcon, ghostButton, func() { e.preview = !e.preview })
-			})
-			ui.TextArea(c.Key("exam-text"), &r.Text).Label("考试填写答案").FillWidth().Height(110).FontSize(14).LineHeight(1.5).Padding(8, 12).Radius(cornerRadius(c, 80)).Placeholder("输入你的答案...").Background(t.Background).Border(1, t.Border).OnChange(a.scheduleExamDraft)
-			if e.preview {
-				mathText(c, r.Text, 14, t.Text).FillWidth().Radius(cornerRadius(c, 80)).Padding(12).LineHeight(1.625).Border(1, t.Border).Margin(8, 0, 0, 0)
-			}
-		} else {
-			ui.Column(c.Key("exam-options")).FillWidth().Gap(8).Children(func() {
-				for display, original := range domain.ResponseOrder(q, *r) {
-					selected := r.Choice&(1<<original) != 0
-					border, bg, fg := t.Border.Alpha(.5), t.Background, t.TextMuted
-					if selected {
-						border = t.Accent
-						bg = t.Accent.Alpha(.05)
-						fg = t.Accent
-					}
-					ui.ButtonBase(c.Key(fmt.Sprint(display))).Label(fmt.Sprintf("考试选项%c. %s", rune('A'+display), q.Options[original])).FillWidth().MinHeight(46).Padding(10, 14).Radius(cornerRadius(c, 46)).Background(bg).Border(1, border).OnClick(func() { e.choose(original); a.examMessage = ""; a.scheduleExamDraft() }).Children(func() {
-						ui.Row(c).FillWidth().Gap(12).AlignItems(ui.Start).Children(func() {
-							lb, lf := ui.Transparent, t.TextMuted
-							if selected {
-								lb = t.Accent
-								lf = t.AccentText
-							}
-							ui.Box(c).Size(24, 24).Shrink(0).Radius(cornerRadius(c, 24)).Border(1, border).Background(lb).Center().Children(func() { ui.Text(c, string(rune('A'+display))).FontSize(12).FontWeight(600).TextColor(lf) })
-							mathText(c, q.Options[original], 14, fg).Grow(1).MinWidth(0).LineHeight(1.625).Margin(2, 0, 0, 0)
-						})
-					})
-				}
-			})
-		}
+		examAnswerEditor(c, e, func() { a.examMessage = ""; a.scheduleExamDraft() })
 		if a.examMessage != "" {
 			ui.Text(c, a.examMessage).FontSize(12).TextColor(t.Danger).Margin(12, 0, 0, 0)
 		}
@@ -217,6 +183,46 @@ func (a *app) examQuestion(c *ui.Context, e *examSession) {
 			control(c, "submit", "交卷", nil, primaryButton, a.requestExamSubmit).Height(40)
 		})
 	})
+}
+func examAnswerEditor(c *ui.Context, e *examSession, changed func()) {
+	t := c.Theme()
+	q := e.Questions[e.Current]
+	r := &e.Responses[e.Current]
+	if domain.IsTextQuestion(q) {
+		ui.Row(c).FillWidth().Children(func() {
+			ui.Text(c, "输入答案").FontSize(10).TextColor(t.TextMuted)
+			ui.Spacer(c)
+			control(c, "preview", "预览", eyeIcon, ghostButton, func() { e.preview = !e.preview })
+		})
+		ui.TextArea(c.Key("exam-text"), &r.Text).Label("考试填写答案").FillWidth().Height(110).FontSize(14).LineHeight(1.5).Padding(8, 12).Radius(cornerRadius(c, 80)).Placeholder("输入你的答案...").Background(t.Background).Border(1, t.Border).OnChange(changed)
+		if e.preview {
+			mathText(c, r.Text, 14, t.Text).FillWidth().Radius(cornerRadius(c, 80)).Padding(12).LineHeight(1.625).Border(1, t.Border).Margin(8, 0, 0, 0)
+		}
+	} else {
+		ui.Column(c.Key("exam-options")).FillWidth().Gap(8).Children(func() {
+			for display, original := range domain.ResponseOrder(q, *r) {
+				selected := r.Choice&(1<<original) != 0
+				border, bg, fg := t.Border.Alpha(.5), t.Background, t.TextMuted
+				if selected {
+					border = t.Accent
+					bg = t.Accent.Alpha(.05)
+					fg = t.Accent
+				}
+				ui.ButtonBase(c.Key(fmt.Sprint(display))).Label(fmt.Sprintf("考试选项%c. %s", rune('A'+display), q.Options[original])).FillWidth().MinHeight(46).Padding(10, 14).Radius(cornerRadius(c, 46)).Background(bg).Border(1, border).OnClick(func() { e.choose(original); changed() }).Children(func() {
+					ui.Row(c).FillWidth().Gap(12).AlignItems(ui.Start).Children(func() {
+						lb, lf := ui.Transparent, t.TextMuted
+						if selected {
+							lb = t.Accent
+							lf = t.AccentText
+						}
+						ui.Box(c).Size(24, 24).Shrink(0).Radius(cornerRadius(c, 24)).Border(1, border).Background(lb).Center().Children(func() { ui.Text(c, string(rune('A'+display))).FontSize(12).FontWeight(600).TextColor(lf) })
+						mathText(c, q.Options[original], 14, fg).Grow(1).MinWidth(0).LineHeight(1.625).Margin(2, 0, 0, 0)
+					})
+				})
+			}
+		})
+	}
+
 }
 func (a *app) examResult(c *ui.Context, e *examSession) {
 	t := c.Theme()
@@ -255,28 +261,26 @@ func (a *app) examResult(c *ui.Context, e *examSession) {
 					}
 				}).Children(func() {
 					ui.Column(c).AlignItems(ui.Center).Gap(4).Children(func() {
+						ui.Text(c, "综合成绩").FontSize(12).TextColor(t.TextMuted)
 						ui.Text(c, fmt.Sprint(e.Score)).FontSize(36).FontWeight(700)
 						ui.Text(c, fmt.Sprintf("/ %d", n)).FontSize(14).TextColor(t.TextMuted)
 					})
 				})
 				ui.Text(c, e.gradeText()).FontSize(18).FontWeight(600).TextColor(color)
-				ui.Text(c, fmt.Sprintf("正确率 %d%% · 答对 %d 题 · 答错 %d 题", e.percentage(), e.Correct, n-e.Correct)).FontSize(14).TextColor(t.TextMuted)
+				ui.Text(c, fmt.Sprintf("实际正确率 %d%% · 答对 %d 题 · 答错 %d 题", roundedPercent(e.Correct, n), e.Correct, n-e.Correct)).FontSize(14).TextColor(t.TextMuted)
 				if e.ImportantFailed {
-					ui.Text(c, "重要题目答错或未作答，本次综合成绩归零。").FontSize(12).TextColor(t.Danger)
+					ui.Text(c, e.penaltyMessage()).FontSize(12).TextColor(t.Danger)
 				}
 				if e.TimedOut {
 					ui.Text(c, "考试时间已到，试卷已自动提交。").FontSize(12).TextColor(t.TextMuted)
 				}
 			})
 			ui.Row(c).FillWidth().Height(8).Gap(6).Children(func() {
-				if e.Score > 0 {
-					ui.Box(c).Grow(float32(e.Score)).Height(8).Background(t.Success)
+				if e.Correct > 0 {
+					ui.Box(c).Grow(float32(e.Correct)).Height(8).Background(t.Success)
 				}
 				if n-e.Correct > 0 {
 					ui.Box(c).Grow(float32(n - e.Correct)).Height(8).Background(t.Danger)
-				}
-				if remainder := e.Correct - e.Score; remainder > 0 {
-					ui.Box(c).Grow(float32(remainder)).Height(8)
 				}
 			})
 			if a.examMessage != "" {
@@ -285,7 +289,7 @@ func (a *app) examResult(c *ui.Context, e *examSession) {
 			if e.Correct == n {
 				ui.Text(c, "没有错题，继续保持！").FontSize(14).TextColor(t.TextMuted).AlignSelf(ui.Center)
 			} else {
-				ui.Text(c, "错题回顾").FontSize(16).FontWeight(600)
+				a.examRetryHeader(c, e)
 				w, _ := c.Size()
 				var wrong []int
 				for i, r := range e.Responses {
@@ -347,7 +351,11 @@ func reviewQuestion(c *ui.Context, q domain.Question, r domain.Response, importa
 		if given == "" {
 			given = "未作答"
 		}
-		mathTextPrefix(c, "你的答案：", given, 12, t.Danger, 300).FillWidth()
+		givenColor := t.Danger
+		if r.Correct {
+			givenColor = t.Success
+		}
+		mathTextPrefix(c, "你的答案：", given, 12, givenColor, 300).FillWidth()
 		mathTextPrefix(c, "正确答案：", expected, 12, t.Success, 300).FillWidth()
 		if q.Explanation != "" {
 			mathTextPrefix(c, "解析：", q.Explanation, 12, t.TextMuted, 300).FillWidth().LineHeight(1.6)
@@ -451,8 +459,11 @@ func (a *app) historyView(c *ui.Context) {
 												ui.Column(c).Grow(1).MinWidth(0).Gap(4).Children(func() {
 													ui.Text(c, e.Bank).FontSize(14).FontWeight(500).SingleLine()
 													ui.Text(c, fmt.Sprintf("%s · %d分钟", e.Finished.Local().Format("2006-01-02 15:04"), e.Minutes)).FontSize(10).TextColor(t.TextMuted)
+													if e.ImportantFailed {
+														ui.Text(c, "重要题触发归零 · 综合成绩 0").FontSize(11).TextColor(t.Danger)
+													}
 													ui.Row(c).Gap(8).Wrap().Margin(2, 0, 0, 0).Children(func() {
-														ui.Text(c, fmt.Sprintf("%d/%d 正确", e.Score, len(e.Questions))).FontSize(10).FontWeight(500).TextColor(t.Success)
+														ui.Text(c, fmt.Sprintf("%d/%d 正确", e.Correct, len(e.Questions))).FontSize(10).FontWeight(500).TextColor(t.Success)
 														if wrong := len(e.Questions) - e.Correct; wrong > 0 {
 															ui.Text(c, fmt.Sprintf("%d 错误", wrong)).FontSize(10).FontWeight(500).TextColor(t.Danger)
 														}
@@ -491,7 +502,7 @@ func (a *app) historyView(c *ui.Context) {
 											if e.Correct == len(e.Questions) {
 												ui.Text(c, "满分通过！").FontSize(12).FontWeight(500).TextColor(t.Success)
 											} else {
-												ui.Text(c, "错题回顾").FontSize(11).FontWeight(600).TextColor(t.TextMuted)
+												a.examRetryHeader(c, e)
 												for i, q := range e.Questions {
 													if !e.Responses[i].Correct {
 														reviewQuestion(c, q, e.Responses[i], e.Important[i], i+1)

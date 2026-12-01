@@ -90,6 +90,9 @@ func (a *app) quiz(c *ui.Context) {
 					if a.notice != "" {
 						ui.Text(c, a.notice).FontSize(12).TextColor(c.Theme().Danger).FillWidth().Margin(0, 0, 8, 0)
 					}
+					if done && !r.Correct {
+						a.answerFeedback(c, q, r)
+					}
 					ui.Row(c.Key("question-actions")).FillWidth().Padding(16, 0, 0, 0).BorderWidth(1, 0, 0, 0).BorderColor(c.Theme().Border.Alpha(.4)).Gap(10).Children(func() {
 						control(c, "prev", "上一题", leftIcon, outlineButton, func() { a.navigate(a.index - 1) }).Label("上一题").Height(32).Disabled(a.index == 0)
 						if done {
@@ -120,7 +123,12 @@ func (a *app) quiz(c *ui.Context) {
 						}
 					})
 					if done {
-						a.answerFeedback(c, q, r)
+						if r.Correct {
+							a.answerFeedback(c, q, r)
+						}
+						if !r.Correct && (!a.quick || a.quickPauseWrong) {
+							a.mistakeNoteEditor(c, q, r)
+						}
 						if a.ai.Config.Enabled {
 							control(c, "ai-review", "AI 复核本题", aiSparkIcon, outlineButton, a.judgeAIQuestion).Label("AI复核本题").Margin(12, 0, 0, 0).Disabled(a.ai.Busy)
 						}
@@ -238,7 +246,7 @@ func (a *app) questionToolbar(c *ui.Context, q domain.Question) {
 				fn     func()
 			}{
 				{"重新作答", "开启后，做过的题也可重新作答；提交后更新该题记录。关闭后显示上次结果。", a.repeatPractice, historyIcon, a.toggleRepeatPractice},
-				{"随机", "开启后随机排列题目顺序，一轮内不重复；关闭后按原顺序练习。", a.random, shuffleIcon, a.toggleRandom}, {"速刷", quickModeHint, a.quick, zapIcon, a.toggleQuick}, {"打乱", "开启后打乱选择题的选项顺序；关闭后恢复原顺序，正确答案随选项同步。", a.shuffle, shuffleIcon, a.toggleShuffle},
+				{"随机题序", "开启后随机排列题目顺序，一轮内不重复；关闭后按原顺序练习。", a.random, shuffleIcon, a.toggleRandom}, {"速刷", quickModeHint, a.quick, zapIcon, a.toggleQuick}, {"打乱选项", "开启后打乱选择题的选项顺序；关闭后恢复原顺序，正确答案随选项同步。", a.shuffle, shuffleIcon, a.toggleShuffle},
 			} {
 				if a.onlyWrong && mode.name == "重新作答" {
 					continue
@@ -279,12 +287,19 @@ func (a *app) option(c *ui.Context, q domain.Question, display, original int, do
 			resultIcon = closeIcon
 		} else {
 			border = t.Border.Alpha(.2)
-			fg = t.Text.Alpha(.6)
+			fg = t.TextMuted
 			letterFG = t.TextMuted.Alpha(.6)
 		}
 	}
 	label := fmt.Sprintf("%c. %s", rune('A'+display), q.Options[original])
-	b := ui.ButtonBase(c.Key(fmt.Sprintf("option-%s-%d", q.ID, display))).Label(label).FillWidth().MinHeight(50).Radius(cornerRadius(c, 50)).Padding(12, 14).Border(1, border).Background(bg).Disabled(done).OnClick(func() { a.choose(original) })
+	key := c.Key(fmt.Sprintf("option-%s-%d", q.ID, display))
+	var b ui.Element
+	if done {
+		b = ui.Box(key)
+	} else {
+		b = ui.ButtonBase(key).OnClick(func() { a.choose(original) })
+	}
+	b.Label(label).FillWidth().MinHeight(50).Radius(cornerRadius(c, 50)).Padding(12, 14).Border(1, border).Background(bg)
 	if b.Hovered() && !done && !selected {
 		b.BorderColor(t.Accent.Alpha(.4)).Background(t.Accent.Alpha(.02))
 	}
@@ -301,6 +316,14 @@ func (a *app) option(c *ui.Context, q domain.Question, display, original int, do
 				if !correct {
 					color = t.Danger
 				}
+				status := "你的选择"
+				if correct {
+					status = "正确答案"
+					if selected {
+						status = "你的选择 · 正确"
+					}
+				}
+				ui.Text(c, status).FontSize(12).TextColor(color).Shrink(0)
 				ui.Icon(c, resultIcon).Size(14, 14).TextColor(color).Margin(4, 0, 0, 0)
 			}
 		})
@@ -369,9 +392,6 @@ func (a *app) answerFeedback(c *ui.Context, q domain.Question, r domain.Response
 				ui.Text(c, "解析").FontSize(10).FontWeight(600).TextColor(t.TextMuted)
 				mathText(c, q.Explanation, 14, t.Text).LineHeight(1.625).FillWidth()
 			})
-		}
-		if !r.Correct && !a.quick {
-			a.mistakeNoteEditor(c, q, r)
 		}
 	})
 }

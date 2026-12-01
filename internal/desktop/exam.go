@@ -144,6 +144,15 @@ func (e *examSession) choose(original int) {
 		r.Choice = 1 << original
 	}
 }
+func (e *examSession) penaltyMessage() string {
+	var numbers []string
+	for i, important := range e.Important {
+		if important && !e.Responses[i].Correct {
+			numbers = append(numbers, fmt.Sprint(i+1))
+		}
+	}
+	return "第 " + strings.Join(numbers, "、") + " 题为重要题，答错或未答，综合成绩归零。"
+}
 func (e *examSession) gradeText() string {
 	if e.ImportantFailed {
 		return "重要题目失守，综合成绩归零"

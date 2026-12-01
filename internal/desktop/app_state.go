@@ -39,6 +39,7 @@ type practiceState struct {
 	resetPracticeOpen    bool
 	attemptAnsweredID    string
 	reviewedQuestionID   string
+	quickPauseWrong      bool
 	quickFeedbackPending bool
 	quickAdvanceAt       time.Time
 	practiceRevision     uint64
@@ -83,6 +84,8 @@ type mistakeState struct {
 // examState 保存考试表单、当前试卷和 PDF 缓存；题序和选项映射在组卷时固定。
 type examState struct {
 	exam                           *examSession
+	retry                          *examRetry
+	retryOpen                      bool
 	examForm                       examSettings
 	examSetupOpen                  bool
 	examSubmitOpen                 bool
