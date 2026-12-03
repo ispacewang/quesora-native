@@ -3,4 +3,4 @@
 package buildinfo
 
 // Native application version, independent of the Electron release version.
-var Version = "0.1.2-preview.1"
+var Version = "0.1.2"
