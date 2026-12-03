@@ -4,6 +4,7 @@ package desktop
 
 import (
 	"strings"
+	"time"
 
 	"github.com/egoist/mygo"
 
@@ -16,6 +17,8 @@ type app struct {
 	share shareState
 	appearanceState
 	settingsState
+	mappingState
+	studyState
 	practiceState
 	mistakeState
 	examState
@@ -53,7 +56,7 @@ func (a *app) inPracticeBank(q domain.Question) bool {
 func (a *app) visible() []domain.Question {
 	var out []domain.Question
 	for _, q := range a.questions {
-		if !a.inPracticeBank(q) || (a.filter != "全部" && q.Kind != a.filter) || (len(a.filters) > 0 && !a.filters[q.Kind]) || (a.importantOnly && !a.starred[q.ID]) {
+		if !a.inStudyScope(q) || !a.inPracticeBank(q) || (a.filter != "全部" && q.Kind != a.filter) || (len(a.filters) > 0 && !a.filters[q.Kind]) || (a.importantOnly && !a.starred[q.ID]) {
 			continue
 		}
 		if a.onlyWrong {
@@ -139,7 +142,14 @@ func (a *app) submit() {
 // recordPracticeAnswer 共用本地与 AI 判题的提交路径。先确认当前题，避免错题筛选在判对后立即移除它。
 func (a *app) recordPracticeAnswer(q domain.Question, r domain.Response) {
 	current, ok := a.current()
-	r.Note = a.answers[q.ID].Note
+	old, exists := a.answers[q.ID]
+	r.Cycle = a.freshCycle
+	r.Note = old.Note
+	r.Attempts = append([]domain.PracticeAttempt(nil), old.Attempts...)
+	if exists && len(old.Attempts) == 0 {
+		r.Attempts = append(r.Attempts, domain.PracticeAttempt{Correct: old.Correct, Choice: old.Choice, Text: old.Text})
+	}
+	r.Attempts = append(r.Attempts, domain.PracticeAttempt{At: time.Now().Unix(), Correct: r.Correct, Choice: r.Choice, Text: r.Text})
 	a.answers[q.ID] = r
 	a.saveResponse(q.ID, r)
 	a.savedWrong = false

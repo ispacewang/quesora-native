@@ -84,22 +84,35 @@ func mathTextPrefix(c *ui.Context, prefix, text string, size int, ink ui.Color, 
 		if display {
 			renderSize += 2
 		}
-		icon := cachedFormula(formulaKey{part.TeX, renderSize, display})
-		if icon.image == nil {
+		blocks := []string{part.TeX}
+		if display {
+			blocks = mathtext.DisplayBlocks(part.TeX, 4)
+		}
+		var rendered []formulaIcon
+		for _, block := range blocks {
+			icon := cachedFormula(formulaKey{block, renderSize, display})
+			if icon.image == nil {
+				break
+			}
+			rendered = append(rendered, icon)
+		}
+		if len(rendered) != len(blocks) {
 			addText(part.Source)
 			continue
 		}
-		if display && !endsLine {
-			addText("\n")
+		for _, icon := range rendered {
+			if display && !endsLine {
+				addText("\n")
+			}
+			if icons == nil {
+				icons = map[int]*ui.SVG{}
+			}
+			icons[offset] = icon.image
+			scale := min(1, maxWidth/icon.width, 160/(icon.ascent+icon.descent))
+			spans = append(spans, ui.Span{Text: "\uFFFC", ObjectWidth: icon.width * scale, ObjectHeight: icon.ascent * scale, ObjectDescent: icon.descent * scale})
+			offset++
+			endsLine = false
 		}
-		if icons == nil {
-			icons = map[int]*ui.SVG{}
-		}
-		icons[offset] = icon.image
-		scale := min(1, maxWidth/icon.width, 160/(icon.ascent+icon.descent))
-		spans = append(spans, ui.Span{Text: "\uFFFC", ObjectWidth: icon.width * scale, ObjectHeight: icon.ascent * scale, ObjectDescent: icon.descent * scale})
-		offset++
-		endsLine = false
 		if display && i+1 < len(parts) && !strings.HasPrefix(parts[i+1].Source, "\n") && !strings.HasPrefix(parts[i+1].Source, "\r\n") {
 			addText("\n")
 		}

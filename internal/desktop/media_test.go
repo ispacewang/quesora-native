@@ -2,6 +2,8 @@ package desktop
 
 import (
 	"bytes"
+	"encoding/json"
+	"image"
 	"image/png"
 	"os"
 	"path/filepath"
@@ -123,6 +125,57 @@ func TestPaperAndAnswersIncludeFormulaAndDiagramImages(t *testing.T) {
 	}
 }
 
+func TestPointDragFromQuestionCanvas(t *testing.T) {
+	q := domain.Question{ID: "movable", Meta: map[string]any{"diagram": json.RawMessage(`{"axis":false,"elements":[{"type":"point","attrs":[0,0],"opts":{"name":"A"}}]}`)}}
+	tt := ui.NewTester(func(c *ui.Context) { questionDiagram(c, q, true) }, 640, 540)
+	r, ok := tt.Find("拖动几何点")
+	if !ok {
+		t.Fatal("no active canvas")
+	}
+	x, y := r.X+r.W/2, r.Y+r.H/2
+	sample := func() []byte {
+		img := tt.Image()
+		box := image.Rect(int(x-6), int(y-6), int(x+6), int(y+6))
+		var pix []byte
+		for j := box.Min.Y; j < box.Max.Y; j++ {
+			for i := box.Min.X; i < box.Max.X; i++ {
+				v := img.RGBAAt(i, j)
+				pix = append(pix, v.R, v.G, v.B)
+			}
+		}
+		return pix
+	}
+	before := sample()
+	tt.Press(x, y)
+	tt.Move(x+55, y+30)
+	tt.Release(x+55, y+30)
+	tt.Frame()
+	if bytes.Equal(before, sample()) {
+		t.Fatal("drag did not move the point")
+	}
+	click(t, tt, "重置配图视图")
+	if !bytes.Equal(before, sample()) {
+		t.Fatal("reset did not restore the original point")
+	}
+}
+
+func TestLongDerivationPrintsInPageSizedBlocks(t *testing.T) {
+	rows := make([]string, 28)
+	for i := range rows {
+		rows[i] = `f(x)&=\frac{x+1}{x^2+1}`
+	}
+	q := domain.Question{Kind: "简答题", Prompt: `\begin{align*}` + strings.Join(rows, `\\`) + `\end{align*}`, TextAnswer: "1"}
+	rasters := 0
+	paper := exportpdf.Paper{Bank: "数学", Minutes: 10, Questions: []domain.Question{q}, Rasterize: func(svg string, n int) (image.Image, error) { rasters++; return rasterizePaperSVG(svg, n) }}
+	name := filepath.Join(t.TempDir(), "推导.pdf")
+	if err := exportpdf.Write(name, paper, false); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(name)
+	if err != nil || rasters < 7 || bytes.Count(data, []byte("/Type /Page\n")) < 2 {
+		t.Fatal("missing formula blocks or page break", rasters, err)
+	}
+}
 func TestShareDirectorySurvivesReopenAndReset(t *testing.T) {
 	filename := filepath.Join(t.TempDir(), "questions.db")
 	store, err := openQuestionStore(filename)

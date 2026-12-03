@@ -32,6 +32,7 @@ type Bank struct {
 
 // Result 同时携带标准题库和可定位来源行的警告，允许有效行导入、无效行显式跳过。
 type Result struct {
+	Source   *Workbook `json:"-"`
 	Banks    []Bank
 	Warnings []string
 }
@@ -140,8 +141,25 @@ func ParseFile(filename string) (result Result, err error) {
 		return result, fmt.Errorf("不支持此文件类型，请选择 .xlsx、.xls 或 .csv")
 	}
 	base := strings.TrimSuffix(filepath.Base(filename), filepath.Ext(filename))
-	for _, sheet := range sheets {
-		qs, warnings, e := questionsFromRows(sheet.Name, sheet.Rows)
+	source := &Workbook{Name: base, Sheets: sheets, warnings: result.Warnings}
+	return source.Parse(nil)
+}
+
+func (w *Workbook) Parse(mappings map[int]ColumnMapping) (Result, error) {
+	result := Result{Source: w, Warnings: append([]string(nil), w.warnings...)}
+	for i, sheet := range w.Sheets {
+		var qs []domain.Question
+		var warnings []string
+		var e error
+		if mapping, ok := mappings[i]; ok {
+			schema, err := mapping.schema(sheet)
+			if err != nil {
+				return result, fmt.Errorf("%s：%w", sheet.Name, err)
+			}
+			qs, warnings, e = readQuestionRows(sheet.Name, sheet.Rows, schema)
+		} else {
+			qs, warnings, e = questionsFromRows(sheet.Name, sheet.Rows)
+		}
 		if e != nil {
 			return result, e
 		}
@@ -154,7 +172,7 @@ func ParseFile(filename string) (result Result, err error) {
 		return result, fmt.Errorf("文件中没有解析到可用题目，请检查题干、答案及表头说明；不能明确识别的行已列入提示")
 	}
 	for i := range result.Banks {
-		name := base
+		name := w.Name
 		if len(result.Banks) > 1 {
 			name += "-" + result.Banks[i].Name
 		}

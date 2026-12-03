@@ -68,6 +68,12 @@ func Split(source string) []Part {
 			parts = append(parts, Part{Kind: Plain, Source: source[plainStart:i]})
 		}
 		plainStart = closeAt + len(end)
+		if strings.HasPrefix(marker, `\begin{`) {
+			tex = source[i:plainStart]
+		}
+		if kind == Display {
+			tex = normalizeDisplay(tex)
+		}
 		parts = append(parts, Part{Kind: kind, Source: source[i:plainStart], TeX: tex})
 		i = plainStart
 	}
@@ -84,6 +90,9 @@ func Split(source string) []Part {
 }
 
 func opener(s string) (string, string, Kind) {
+	if open, close, ok := environmentStart(s); ok {
+		return open, close, Display
+	}
 	switch {
 	case strings.HasPrefix(s, "$$"):
 		return "$$", "$$", Display

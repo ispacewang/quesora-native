@@ -19,6 +19,7 @@ type Element struct {
 	Type  string            `json:"type"`
 	Attrs []json.RawMessage `json:"attrs"`
 	Opts  struct {
+		Fixed bool    `json:"fixed"`
 		Name  string  `json:"name"`
 		ID    string  `json:"id"`
 		Color string  `json:"strokeColor"`
@@ -116,6 +117,7 @@ type plotter struct {
 	s             strings.Builder
 	b             []float64
 	scale, x0, y0 float64
+	positions     map[string]Point
 	points        map[string]Point
 	functions     map[string]function
 	variables     map[string]float64
@@ -127,11 +129,17 @@ func (cfg Config) SVG() (string, error) { return cfg.SVGWith(nil) }
 
 // SVGWith overrides slider values for the interactive viewport. Exports use SVG.
 func (cfg Config) SVGWith(values map[string]float64) (string, error) {
+	svg, _, err := cfg.Interactive(values, nil)
+	return svg, err
+}
+
+// Interactive lays out movable points and their dependants without modifying the imported figure.
+func (cfg Config) Interactive(values map[string]float64, positions map[string]Point) (string, []MovablePoint, error) {
 	b := cfg.Bounds
 	if len(b) != 4 {
-		return "", errors.New("坐标范围无效")
+		return "", nil, errors.New("坐标范围无效")
 	}
-	p := plotter{b: b, points: map[string]Point{}, functions: map[string]function{}, variables: map[string]float64{}}
+	p := plotter{b: b, positions: positions, points: map[string]Point{}, functions: map[string]function{}, variables: map[string]float64{}}
 	for _, param := range cfg.Parameters() {
 		v, ok := values[param.Name]
 		if !ok || !finite(v) {
@@ -170,6 +178,35 @@ func (cfg Config) SVGWith(values map[string]float64) (string, error) {
 			}
 		}
 	}
+	// Midpoints may reference points declared later, including other midpoints.
+	for pass := 0; pass < len(cfg.Elements); pass++ {
+		changed := false
+		for _, e := range cfg.Elements {
+			if e.Type != "midpoint" {
+				continue
+			}
+			if pt, ok := p.point(e); ok {
+				for _, key := range []string{e.Opts.ID, e.Opts.Name} {
+					if key != "" {
+						if _, exists := p.points[key]; !exists {
+							p.points[key] = pt
+							changed = true
+						}
+					}
+				}
+			}
+		}
+		if !changed {
+			break
+		}
+	}
+	var movable []MovablePoint
+	for _, e := range cfg.Elements {
+		key := e.moveKey()
+		if pt, ok := p.points[key]; key != "" && ok {
+			movable = append(movable, MovablePoint{key, pt})
+		}
+	}
 	shown := 0
 	for _, e := range cfg.Elements {
 		if p.draw(e) {
@@ -178,9 +215,9 @@ func (cfg Config) SVGWith(values map[string]float64) (string, error) {
 	}
 	p.s.WriteString("</g></svg>")
 	if shown == 0 {
-		return "", errors.New("配图没有可显示的元素")
+		return "", nil, errors.New("配图没有可显示的元素")
 	}
-	return p.s.String(), nil
+	return p.s.String(), movable, nil
 }
 
 func (p *plotter) pix(a Point) Point {
@@ -247,7 +284,7 @@ func (p *plotter) draw(e Element) bool {
 			}
 		}
 		return p.curve(f, from, to, stroke, w)
-	case "point", "text", "glider":
+	case "point", "text", "glider", "midpoint":
 		pt, ok := p.point(e)
 		if !ok {
 			return false
@@ -490,7 +527,18 @@ func (cfg Config) Parameters() []Parameter {
 }
 
 func (p *plotter) point(e Element) (Point, bool) {
+	if e.Type == "midpoint" {
+		if len(e.Attrs) != 2 {
+			return Point{}, false
+		}
+		a, ok := resolve(e.Attrs[0], p.points)
+		b, ok2 := resolve(e.Attrs[1], p.points)
+		return Point{(a.X + b.X) / 2, (a.Y + b.Y) / 2}, ok && ok2
+	}
 	pt, ok := xy(e.Attrs)
+	if v, found := p.positions[e.moveKey()]; e.moveKey() != "" && found && finite(v.X) && finite(v.Y) {
+		pt = Point{min(p.b[2], max(p.b[0], v.X)), min(p.b[1], max(p.b[3], v.Y))}
+	}
 	if !ok || e.Type != "glider" {
 		return pt, ok
 	}

@@ -53,21 +53,31 @@ func (l *pageLayout) drawImage(img image.Image, x, y, w, h float64) {
 	l.pdf.RegisterImageOptionsReader(name, opt, &data)
 	l.pdf.ImageOptions(name, x, y, w, h, false, opt, 0, "")
 }
-func (l *pageLayout) figure(svg string) {
+func (l *pageLayout) figure(svg string, number int) {
 	if l.raster == nil {
 		return
 	}
-	img, err := l.raster(svg, 1080)
+	img, err := l.raster(svg, 1600)
 	if err != nil || img == nil || img.Bounds().Empty() {
 		return
 	}
 	b := img.Bounds()
-	scale := min(116/float64(b.Dx()), 62/float64(b.Dy()))
+	// Use the printable column for wide diagrams and reserve room for a question reference.
+	scale := min((lineWidth-12)/float64(b.Dx()), 85/float64(b.Dy()))
+	available := bottomEdge - l.pdf.GetY() - 13
+	if desired := float64(b.Dy()) * scale; available >= desired*.82 && available < desired {
+		scale = available / float64(b.Dy())
+	}
 	w, h := float64(b.Dx())*scale, float64(b.Dy())*scale
-	l.ensureSpace(h + 10)
+	l.ensureSpace(h + 13)
 	y := l.pdf.GetY() + 4
 	l.drawImage(img, leftEdge+(lineWidth-w)/2, y, w, h)
-	l.pdf.SetXY(leftEdge, y+h+6)
+	size, _ := l.pdf.GetFontSize()
+	l.pdf.SetFont("noto", "", 9)
+	caption := fmt.Sprintf("第 %d 题配图", number)
+	l.pdf.Text(leftEdge+(lineWidth-l.pdf.GetStringWidth(caption))/2, y+h+4, caption)
+	l.pdf.SetFont("noto", "", size)
+	l.pdf.SetXY(leftEdge, y+h+9)
 }
 
 func (l *pageLayout) text(prefix, value string, lineHeight float64) {
@@ -183,22 +193,38 @@ func (l *pageLayout) textAt(prefix, value string, lineHeight, indent float64) {
 		if display {
 			size = min(32, px+5)
 		}
-		vector, err := mathtext.Render(part.TeX, size, display)
-		item, ok := l.vectorItem(vector, capacity)
-		if err != nil || !ok {
+		blocks := []string{part.TeX}
+		if display {
+			blocks = mathtext.DisplayBlocks(part.TeX, 4)
+		}
+		var items []lineItem
+		for _, block := range blocks {
+			vector, err := mathtext.Render(block, size, display)
+			if err != nil {
+				break
+			}
+			item, ok := l.vectorItem(vector, capacity)
+			if !ok {
+				break
+			}
+			items = append(items, item)
+		}
+		if len(items) != len(blocks) {
 			addText(part.Source)
 			afterDisplay = false
 			continue
 		}
-		if display {
-			flush(false, false)
-			l.ensureSpace(item.height + item.depth + 6)
-			l.pdf.Ln(2)
-		}
-		appendItem(item)
-		if display {
-			flush(true, false)
-			l.pdf.Ln(2)
+		for _, item := range items {
+			if display {
+				flush(false, false)
+				l.ensureSpace(item.height + item.depth + 6)
+				l.pdf.Ln(2)
+			}
+			appendItem(item)
+			if display {
+				flush(true, false)
+				l.pdf.Ln(2)
+			}
 		}
 		afterDisplay = display
 	}

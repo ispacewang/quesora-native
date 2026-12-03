@@ -352,8 +352,6 @@ func normalizedChoice(raw string, q domain.Question, labels []int, s questionSch
 
 // questionsFromRows 跳过空行、重复表头及无法确认的题目，警告保留工作表和一基行号。
 func questionsFromRows(sheet string, rows [][]string) ([]domain.Question, []string, error) {
-	var qs []domain.Question
-	var warnings []string
 	nonempty := false
 	for _, row := range rows {
 		for _, v := range row {
@@ -372,6 +370,11 @@ func questionsFromRows(sheet string, rows [][]string) ([]domain.Question, []stri
 	if _, ok = s.fields["answer"]; !ok {
 		return nil, []string{sheet + "：无法识别答案列，已跳过该工作表"}, nil
 	}
+	return readQuestionRows(sheet, rows, s)
+}
+func readQuestionRows(sheet string, rows [][]string, s questionSchema) ([]domain.Question, []string, error) {
+	var qs []domain.Question
+	var warnings []string
 	optLabels := []int{}
 	for label := range s.options {
 		optLabels = append(optLabels, label)

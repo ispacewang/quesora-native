@@ -141,7 +141,7 @@ func Write(filename string, e Paper, answers bool) error {
 			}
 			layout.textAt(flag, q.Prompt, 7, 12)
 			if svg, err := diagram.FromMeta(q.Meta); err == nil && svg != "" {
-				layout.figure(svg)
+				layout.figure(svg, i+1)
 			}
 			var response domain.Response
 			if i < len(e.Responses) {
@@ -212,7 +212,7 @@ func questionLead(q domain.Question) float64 {
 		}
 	}
 	if q.Meta["diagram"] != nil || q.Meta["diagramSvg"] != nil {
-		estimate += 70
+		estimate += 92
 	}
-	return min(110, estimate)
+	return min(130, estimate)
 }

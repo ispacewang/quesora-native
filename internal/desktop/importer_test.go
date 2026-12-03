@@ -1,6 +1,7 @@
 package desktop
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -204,6 +205,51 @@ func TestShortAnswerScoring(t *testing.T) {
 	}
 	if domain.NormalizeAnswer(" ＡＢＣ，１２３。 ") != "abc123" {
 		t.Fatal("text normalization")
+	}
+}
+func TestManualMappingThroughConfirmation(t *testing.T) {
+	a, s, updates := mistakeNoteFixture(t)
+	name := filepath.Join(t.TempDir(), "导入映射.csv")
+	if err := os.WriteFile(name, []byte("说明\n左列,中列,右列\n二加二,4,填空题\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	tt := ui.NewTester(a.view, 800, 500)
+	pump := func() {
+		t.Helper()
+		deadline := time.After(8 * time.Second)
+		for a.importBusy {
+			select {
+			case fn := <-updates:
+				fn()
+				tt.Frame()
+			case <-deadline:
+				t.Fatal("import timeout")
+			}
+		}
+	}
+	a.startImport([]string{name})
+	pump()
+	click(t, tt, "手动指定列")
+	click(t, tt, "下一行")
+	for i, role := range []string{"题干", "答案", "题型"} {
+		click(t, tt, fmt.Sprintf("第%d列用途", i+1))
+		if err := tt.ChooseMenuItem(role); err != nil {
+			t.Fatal(err)
+		}
+		tt.Frame()
+	}
+	click(t, tt, "重新解析")
+	pump()
+	if a.importPreview == nil || a.importPreview.total != 1 {
+		t.Fatal("preview missing", a.importMessage)
+	}
+	if rows, err := s.LoadQuestions(); err != nil || len(rows) != 2 {
+		t.Fatal("preview wrote to database", err)
+	}
+	click(t, tt, "确认导入")
+	pump()
+	if rows, err := s.LoadQuestions(); err != nil || len(rows) != 3 {
+		t.Fatal("missing confirmed import", err, a.importMessage)
 	}
 }
 func TestUploadUIEndToEnd(t *testing.T) {

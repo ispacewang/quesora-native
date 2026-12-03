@@ -7,7 +7,9 @@ import (
 )
 
 // The wrong library allows a fresh attempt without changing the user's repeat preference.
-func (a *app) isReattempting() bool { return a.repeatPractice || a.onlyWrong }
+func (a *app) isReattempting() bool {
+	return a.repeatPractice || a.onlyWrong || a.studyScope != (studyFilter{})
+}
 
 // Practice statistics retain the last submitted response. The current visit
 // independently decides whether that response is visible or can be replaced.
@@ -16,11 +18,14 @@ func (a *app) currentResponse(q domain.Question) (domain.Response, bool) {
 		return domain.Response{}, false
 	}
 	r, ok := a.answers[q.ID]
+	if a.freshCycle != 0 && r.Cycle != a.freshCycle && a.reviewedQuestionID != q.ID {
+		return domain.Response{}, false
+	}
 	return r, ok
 }
 func (a *app) restoreCurrentAnswer() {
 	if q, ok := a.current(); ok {
-		if r, done := a.answers[q.ID]; done {
+		if r, done := a.currentResponse(q); done {
 			a.chosen = r.Choice
 			a.typed = r.Text
 			a.optionOrder = append([]int(nil), domain.ResponseOrder(q, r)...)

@@ -16,6 +16,12 @@ func (a *app) quiz(c *ui.Context) {
 	ui.Scroll(c.Key("quiz-scroll")).Fill().Children(func() {
 		ui.Column(c).FillWidth().MinHeight(max(0, height-titleHeight-toolbarHeight-practiceFooterHeight)).Padding(0, 0, 16, 0).Children(func() {
 			a.bankBar(c)
+			if a.studyScope != (studyFilter{}) {
+				ui.Row(c).FillWidth().Padding(4, 16).Gap(8).AlignItems(ui.Center).Children(func() {
+					ui.Text(c, a.studyScope.summary()).Grow(1).MinWidth(0).SingleLine().FontSize(12)
+					control(c, "clear-study", "返回全部题目", nil, ghostButton, func() { a.applyStudyFilter(studyFilter{}, "") })
+				})
+			}
 			q, ok := a.current()
 			if !ok {
 				ui.Column(c.Key("empty-question")).Grow(1).Justify(ui.Center).FillWidth().Padding(80, 20).AlignItems(ui.Center).Gap(16).Children(func() {
@@ -40,6 +46,7 @@ func (a *app) quiz(c *ui.Context) {
 						}
 					} else if a.bank != "" {
 						control(c, "show-all", "查看全部题目", nil, ghostButton, func() {
+							a.clearStudyScope()
 							a.filter = "全部"
 							a.filters = nil
 							a.importantOnly = false
@@ -139,6 +146,12 @@ func (a *app) quiz(c *ui.Context) {
 	})
 	nativeModal(c.Key("finish-dialog"), &a.finishOpen, func() {
 		ui.Column(c).FillWidth().Gap(16).Children(func() {
+			if a.studyScope != (studyFilter{}) {
+				ui.Text(c, "本轮选题练习已完成").FontSize(18)
+				control(c, "restart-study", "再练一遍", nil, outlineButton, a.restartCycle)
+				control(c, "finish-study", "返回全部题目", nil, primaryButton, func() { a.applyStudyFilter(studyFilter{}, "") })
+				return
+			}
 			if a.onlyWrong {
 				remaining := a.wrongPracticeCount()
 				if remaining == 0 {
@@ -171,7 +184,7 @@ func (a *app) questionToolbar(c *ui.Context, q domain.Question) {
 	t := c.Theme()
 	counts := map[string]int{}
 	for _, item := range a.questions {
-		if !a.inPracticeBank(item) {
+		if !a.inPracticeBank(item) || !a.inStudyScope(item) {
 			continue
 		}
 		if a.onlyWrong {

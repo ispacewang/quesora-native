@@ -26,6 +26,7 @@ func (a *app) toggleWrongPractice() {
 }
 
 func (a *app) resetBankSelection() {
+	a.clearStudyScope()
 	a.savedWrong = false
 	a.exportOpen = false
 	a.finishOpen = false
