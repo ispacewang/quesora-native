@@ -5,6 +5,7 @@ package desktop
 import (
 	"math/rand"
 	"sort"
+	"time"
 
 	"github.com/ispacewang/quesora-native/internal/domain"
 )
@@ -111,27 +112,11 @@ func (a *app) nextQuestion() {
 	a.navigate(next)
 }
 
-// restartCycle 在重新作答模式保留最近记录；普通模式只清空当前题库的练习记录后开启新轮次。
+// 新轮次隐藏旧答案，保留错题次数、备注及连续答对记录。
 func (a *app) restartCycle() {
 	a.finishOpen = false
-	if a.isReattempting() {
-		a.reorder()
-		a.navigate(0)
-		return
-	}
-	for _, q := range a.questions {
-		if q.Bank == a.bank {
-			delete(a.answers, q.ID)
-		}
-	}
-	if a.store != nil {
-		s, name := a.store, a.bank
-		a.enqueue(func() {
-			err := s.ClearPractice(name)
-			if err != nil {
-				a.publish(func() { a.libraryStatus = "重新练习失败：" + err.Error() })
-			}
-		})
+	if !a.repeatPractice && a.studyScope == (studyFilter{}) && !a.onlyWrong {
+		a.freshCycle = time.Now().UnixNano()
 	}
 	a.reorder()
 	a.navigate(0)

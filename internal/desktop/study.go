@@ -14,6 +14,8 @@ type studyFilter struct {
 	Repeated                        bool
 }
 type studyState struct {
+	freshCycle             int64
+	studyGeneration        uint64
 	studyOpen              bool
 	studyScope, studyDraft studyFilter
 	studyIDs               map[string]bool
@@ -60,7 +62,12 @@ func (f studyFilter) summary() string {
 	return strings.Join(parts, " · ")
 }
 func (a *app) inStudyScope(q domain.Question) bool { return a.studyIDs == nil || a.studyIDs[q.ID] }
-func (a *app) clearStudyScope()                    { a.studyScope = studyFilter{}; a.studyIDs = nil; a.studyOpen = false }
+func (a *app) clearStudyScope() {
+	a.freshCycle = 0
+	a.studyScope = studyFilter{}
+	a.studyIDs = nil
+	a.studyOpen = false
+}
 func (a *app) setStudyScope(f studyFilter) {
 	a.studyScope = f
 	a.studyIDs = nil
@@ -93,7 +100,12 @@ func (a *app) applyStudyFilter(f studyFilter, id string) {
 	}
 	a.navigate(idx)
 }
-func (a *app) openStudy() { a.studyDraft = a.studyScope; a.studyPage = 0; a.studyOpen = true }
+func (a *app) openStudy() {
+	a.studyGeneration++
+	a.studyDraft = a.studyScope
+	a.studyPage = 0
+	a.studyOpen = true
+}
 func studyMenu(c *ui.Context, key string, value *string, names []string, changed func()) {
 	label := key + " · 全部"
 	if *value != "" {
@@ -114,14 +126,15 @@ func studyMenu(c *ui.Context, key string, value *string, names []string, changed
 }
 
 type studyResults struct {
-	filter  studyFilter
-	matches []int
-	names   [3][]string
-	valid   bool
+	generation uint64
+	filter     studyFilter
+	matches    []int
+	names      [3][]string
+	valid      bool
 }
 
 func (a *app) studyResults(f studyFilter) studyResults {
-	out := studyResults{filter: f, valid: true}
+	out := studyResults{generation: a.studyGeneration, filter: f, valid: true}
 	seen := [3]map[string]bool{{}, {}, {}}
 	for i, q := range a.questions {
 		if q.Bank != a.bank {
@@ -153,7 +166,7 @@ func (a *app) studyDialog(c *ui.Context) {
 		ui.Text(c, "选题练习 · "+a.bank).FontSize(18).FontWeight(600)
 		input := ui.TextInput(c.Key("query"), &f.Query).Label("搜索题目").Placeholder("搜索题干、试题编号或我的备注").FillWidth().Height(36).Padding(6, 10).Border(1, c.Theme().Border)
 		cached := ui.Local(input, "results", func() studyResults { return studyResults{} })
-		if !cached.valid || cached.filter != *f {
+		if !cached.valid || cached.generation != a.studyGeneration || cached.filter != *f {
 			*cached = a.studyResults(*f)
 			a.studyPage = 0
 		}

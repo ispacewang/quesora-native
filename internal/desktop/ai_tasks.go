@@ -195,7 +195,7 @@ func (a *app) applyAIJudgment() {
 	q := a.ai.JudgeQuestion
 	r, ok := a.answers[q.ID]
 	old := a.ai.JudgeResponse
-	if !ok || r.Choice != old.Choice || r.Text != old.Text {
+	if !ok || r.Choice != old.Choice || r.Text != old.Text || len(r.Attempts) != len(old.Attempts) {
 		a.aiFailure(errors.New("这道题的作答已变化，请重新复核"))
 		return
 	}

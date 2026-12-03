@@ -15,10 +15,14 @@ import (
 type figureView struct {
 	svg             *ui.SVG
 	paperBackground bool
+	viewport        ui.Rect
 	zoom            float32
 	offset          ui.Point
 	config          diagram.Config
 	sliders         []sliderValue
+	points          []diagram.MovablePoint
+	positions       map[string]diagram.Point
+	dragKey         string
 }
 
 type sliderValue struct {
@@ -44,9 +48,10 @@ func loadFigure(q domain.Question) figureView {
 		_, err := diagram.SanitizeSVG(original)
 		state.paperBackground = err == nil
 	}
-	if q.Meta["diagramSvg"] == nil {
+	if !state.paperBackground {
 		if data, e := json.Marshal(q.Meta["diagram"]); e == nil {
 			state.config, _ = diagram.Parse(data)
+			_, state.points, _ = state.config.Interactive(nil, nil)
 			for _, pa := range state.config.Parameters() {
 				state.sliders = append(state.sliders, sliderValue{pa, pa.Value})
 			}
@@ -77,11 +82,17 @@ func questionDiagram(c *ui.Context, q domain.Question, interactive bool) {
 		board.Height(min(300, max(110, 440*h/w))).Radius(10).Background(background).Border(1, t.Border.Alpha(.6)).
 			Label("题目配图").Children(func() {
 			canvas := ui.Box(c.Key("figure-canvas")).Fill().Draw(func(p *ui.Painter, r ui.Rect) {
+				state.viewport = r
 				zoom := state.zoom
 				x := r.X + r.W*(1-zoom)/2
 				y := r.Y + r.H*(1-zoom)/2
 				p.Image(state.svg, ui.Rect{X: x, Y: y, W: r.W * zoom, H: r.H * zoom}, ui.Contain)
 			})
+			if interactive && state.zoom == 1 && len(state.points) > 0 {
+				canvas.Label("拖动几何点").HandleInput(func(ev ui.InputEvent) bool {
+					return state.dragPoint(ev, state.viewport)
+				})
+			}
 			if interactive && state.zoom > 1 {
 				limit := (state.zoom - 1) * 95
 				canvas.Draggable(&state.offset, ui.DraggableOptions{Bounds: &ui.Rect{X: -limit, Y: -limit, W: 2 * limit, H: 2 * limit}, Rigid: true})
@@ -96,17 +107,12 @@ func questionDiagram(c *ui.Context, q domain.Question, interactive bool) {
 				label := fmt.Sprintf("%s = %.3g", slider.param.Name, slider.value)
 				ui.Text(c, label).FontSize(11).Width(78)
 				ui.Slider(c.Key("value"), &slider.value, slider.param.Min, slider.param.Max).Label("图形参数 " + slider.param.Name).Grow(1).OnChange(func() {
-					values := make(map[string]float64, len(state.sliders))
-					for _, v := range state.sliders {
-						values[v.param.Name] = v.value
-					}
-					if raw, err := state.config.SVGWith(values); err == nil {
-						if updated, err := ui.ParseSVG([]byte(raw)); err == nil {
-							state.svg = updated
-						}
-					}
+					state.redraw()
 				})
 			})
+		}
+		if len(state.points) > 0 && state.zoom == 1 {
+			ui.Text(c, "可拖动图中的活动点").FontSize(11).TextColor(t.TextMuted).AlignSelf(ui.Center)
 		}
 		ui.Row(c.Key("figure-tools")).FillWidth().Justify(ui.Center).Gap(6).Children(func() {
 			control(c, "zoom-out", "−", nil, outlineButton, func() { state.zoom = max(1, state.zoom/1.25); state.offset = ui.Point{} }).Label("缩小配图").Disabled(state.zoom <= 1)
@@ -124,9 +130,70 @@ func questionDiagram(c *ui.Context, q domain.Question, interactive bool) {
 					state.offset.Y = min(limit, max(-limit, state.offset.Y+34*arrow.y))
 				}).Label(arrow.name)
 			}
-			control(c, "zoom-reset", "重置", nil, ghostButton, func() { state.zoom = 1; state.offset = ui.Point{} }).Label("重置配图视图").Disabled(state.zoom <= 1)
+			control(c, "zoom-reset", "重置", nil, ghostButton, func() { *state = loadFigure(q) }).Label("重置配图视图").Disabled(state.zoom <= 1 && len(state.positions) == 0 && !state.hasChangedSlider())
 		})
 	})
+}
+
+func (s *figureView) hasChangedSlider() bool {
+	for _, v := range s.sliders {
+		if v.value != v.param.Value {
+			return true
+		}
+	}
+	return false
+}
+
+func (s *figureView) redraw() {
+	values := make(map[string]float64, len(s.sliders))
+	for _, v := range s.sliders {
+		values[v.param.Name] = v.value
+	}
+	raw, points, err := s.config.Interactive(values, s.positions)
+	if err != nil {
+		return
+	}
+	if svg, err := ui.ParseSVG([]byte(raw)); err == nil {
+		s.svg = svg
+		s.points = points
+	}
+}
+
+func (s *figureView) dragPoint(ev ui.InputEvent, b ui.Rect) bool {
+	pt, unit := s.config.BoardPointer(float64(ev.X), float64(ev.Y), float64(b.W), float64(b.H))
+	switch ev.Kind {
+	case ui.InputPointerDown:
+		if ev.Button != 0 || unit == 0 {
+			return false
+		}
+		radius := 12 * unit
+		s.dragKey = ""
+		for _, candidate := range s.points {
+			d := math.Hypot(pt.X-candidate.Position.X, pt.Y-candidate.Position.Y)
+			if d <= radius {
+				radius = d
+				s.dragKey = candidate.Key
+			}
+		}
+		return s.dragKey != ""
+	case ui.InputPointerMove:
+		if s.dragKey == "" || unit == 0 {
+			return false
+		}
+		if s.positions == nil {
+			s.positions = map[string]diagram.Point{}
+		}
+		s.positions[s.dragKey] = pt
+		s.redraw()
+		return true
+	case ui.InputPointerUp:
+		if s.dragKey == "" {
+			return false
+		}
+		s.dragKey = ""
+		return true
+	}
+	return false
 }
 
 // rasterizePaperSVG adapts the native renderer for the platform-neutral PDF writer.

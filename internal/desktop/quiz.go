@@ -46,6 +46,7 @@ func (a *app) quiz(c *ui.Context) {
 						}
 					} else if a.bank != "" {
 						control(c, "show-all", "查看全部题目", nil, ghostButton, func() {
+							a.clearStudyScope()
 							a.filter = "全部"
 							a.filters = nil
 							a.importantOnly = false

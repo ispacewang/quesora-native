@@ -143,6 +143,7 @@ func (a *app) submit() {
 func (a *app) recordPracticeAnswer(q domain.Question, r domain.Response) {
 	current, ok := a.current()
 	old, exists := a.answers[q.ID]
+	r.Cycle = a.freshCycle
 	r.Note = old.Note
 	r.Attempts = append([]domain.PracticeAttempt(nil), old.Attempts...)
 	if exists && len(old.Attempts) == 0 {

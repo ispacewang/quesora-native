@@ -33,6 +33,7 @@ min max sin cos tan sec csc cot arcsin arccos arctan sinh cosh tanh log ln exp d
 left right middle big Big bigg Bigg bigl bigr Bigl Bigr biggl biggr Biggl Biggr
 langle rangle lfloor rfloor lceil rceil vert Vert lvert rvert lVert rVert
 begin end text textrm operatorname mathrm mathit mathbf mathcal mathbb mathsf mathtt mathfrak boldsymbol
+boxed substack xrightarrow xleftarrow overrightarrow overleftarrow overleftrightarrow
 hat widehat bar overline underline vec tilde widetilde dot ddot check breve acute grave
 displaystyle textstyle scriptstyle scriptscriptstyle limits nolimits overbrace underbrace overset underset
 quad qquad thinspace medspace thickspace enspace negthinspace pmod bmod mod
@@ -61,6 +62,7 @@ func Render(source string, size int, display bool) (Image, error) {
 	if len(source) == 0 || len(source) > maxFormulaBytes || size < 8 || size > 32 {
 		return Image{}, invalidFormula
 	}
+	source = normalizeDisplay(source)
 	for _, command := range controlSequence.FindAllString(source, -1) {
 		if !allowedCommand[command[1:]] {
 			return Image{}, invalidFormula

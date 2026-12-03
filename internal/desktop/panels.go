@@ -118,6 +118,9 @@ func (a *app) wrongPanel(c *ui.Context) {
 							continue
 						}
 						ui.ButtonBase(c.Key("review-"+q.ID)).Label("查看解析").FillWidth().Padding(12, 0).BorderWidth(0, 0, 1, 0).BorderColor(t.Border.Alpha(.3)).OnClick(func() {
+							if !a.inStudyScope(q) {
+								a.setStudyScope(studyFilter{})
+							}
 							a.filter = "全部"
 							a.filters = nil
 							a.importantOnly = false

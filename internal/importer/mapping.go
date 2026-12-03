@@ -35,7 +35,7 @@ func (w *Workbook) Mapping(sheet, row int) ColumnMapping {
 	row = min(max(0, row), len(rows)-1)
 	s := schemaAt(rows, row)
 	width := len(rows[row])
-	for _, r := range rows[row:min(row+5, len(rows))] {
+	for _, r := range rows[row:] {
 		width = max(width, len(r))
 	}
 	m := ColumnMapping{Row: row, Fields: make([]string, width)}

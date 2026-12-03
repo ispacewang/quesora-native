@@ -14,6 +14,7 @@ type Question struct {
 // Response 保存一次提交及其显示顺序；Choice 使用原始选项位掩码。
 // OptionOrder 使历史回顾和导出能重现提交时的选项字母。
 type Response struct {
+	Cycle          int64             `json:",omitempty"`
 	Attempts       []PracticeAttempt `json:",omitempty"`
 	OptionOrder    []int             `json:",omitempty"`
 	Choice         uint

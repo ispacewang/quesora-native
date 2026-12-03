@@ -18,11 +18,14 @@ func (a *app) currentResponse(q domain.Question) (domain.Response, bool) {
 		return domain.Response{}, false
 	}
 	r, ok := a.answers[q.ID]
+	if a.freshCycle != 0 && r.Cycle != a.freshCycle && a.reviewedQuestionID != q.ID {
+		return domain.Response{}, false
+	}
 	return r, ok
 }
 func (a *app) restoreCurrentAnswer() {
 	if q, ok := a.current(); ok {
-		if r, done := a.answers[q.ID]; done {
+		if r, done := a.currentResponse(q); done {
 			a.chosen = r.Choice
 			a.typed = r.Text
 			a.optionOrder = append([]int(nil), domain.ResponseOrder(q, r)...)
