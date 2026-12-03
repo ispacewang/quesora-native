@@ -14,7 +14,7 @@ const practiceFooterHeight float32 = 48
 
 // view 在一次原生构建内组装页面和对话框；快捷键只有在对应练习作用域可用时才注册。
 func (a *app) view(c *ui.Context) {
-	practiceBlocked := a.retryOpen || a.updates.notesOpen || a.share.open || a.ai.Open || a.exam != nil || a.examSetupOpen || a.examResumeOpen || a.examExitOpen || a.historyOpen || a.settingsOpen ||
+	practiceBlocked := a.studyOpen || a.retryOpen || a.updates.notesOpen || a.share.open || a.ai.Open || a.exam != nil || a.examSetupOpen || a.examResumeOpen || a.examExitOpen || a.historyOpen || a.settingsOpen ||
 		a.restoreOpen || a.restoreBusy || a.updates.confirmOpen || a.updates.installing ||
 		a.importOpen || a.deleteOpen || a.wrongClearOpen || a.wrongClearBusy || a.helpOpen || a.resetPracticeOpen || a.finishOpen
 	a.updateQuickAdvance(c, practiceBlocked)
@@ -36,6 +36,9 @@ func (a *app) view(c *ui.Context) {
 		ui.Row(c.Key("toolbar")).Background(chromeBackground(c)).FillWidth().Height(toolbarHeight).Shrink(0).Padding(6, 16).BorderWidth(0, 0, 1, 0).BorderColor(t.Border.Alpha(.5)).AlignItems(ui.Center).Children(func() {
 			control(c, "help", "", helpIcon, ghostButton, func() { a.helpOpen = true }).Label("功能引导").TextColor(t.Text).Size(28, 28).Padding(0).Tooltip("功能引导")
 			control(c, "settings", "设置", settingsIcon, ghostButton, a.openSettings).Label("设置").TextColor(t.Text).Tooltip("学习设置与数据备份")
+			if a.exam == nil && a.bank != "" && !a.onlyWrong {
+				control(c, "browse-questions", "选题练习", bookIcon, ghostButton, a.openStudy).Tooltip("按知识点、关键词、试题编号或错题记录选题")
+			}
 			ui.Spacer(c)
 			if a.ai.Config.Enabled {
 				control(c, "ai-open", "AI · Beta", aiSparkIcon, ghostButton, func() { a.openAI("generate") }).Label("AI助手").TextColor(t.Text).Disabled(a.exam != nil || a.ai.Busy || a.ai.Saving)
@@ -75,6 +78,7 @@ func (a *app) view(c *ui.Context) {
 	a.shareDialog(c)
 	a.releaseNotesDialog(c)
 	a.examRetryDialog(c)
+	a.studyDialog(c)
 	if a.libraryStatus != "" && a.libraryStatus != "题库与答题记录自动保存" && a.libraryStatus != a.toastLast {
 		a.toastLast = a.libraryStatus
 		c.Toast(a.libraryStatus)

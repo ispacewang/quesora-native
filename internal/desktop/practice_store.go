@@ -39,6 +39,7 @@ func (a *app) toggleStar(id string) {
 
 // resetPractice 只清空日常练习；题库、重要标记和保存的考试/错题本不受影响。
 func (a *app) resetPractice() {
+	a.clearStudyScope()
 	a.practiceRevision++
 	a.savedWrong = false
 	a.exportOpen = false

@@ -139,6 +139,7 @@ func (a *app) saveAIPreview() {
 				return
 			}
 			a.questions = loaded
+			a.clearStudyScope()
 			a.bank = bank
 			a.filter = "全部"
 			a.filters = nil
@@ -210,6 +211,10 @@ func (a *app) applyAIJudgment() {
 		return
 	}
 	r.Correct = a.ai.Judgment.Correct
+	if n := len(r.Attempts); n > 0 {
+		r.Attempts = append([]domain.PracticeAttempt(nil), r.Attempts...)
+		r.Attempts[n-1].Correct = r.Correct
+	}
 	r.AIExplanation = a.ai.Judgment.Explanation
 	a.answers[q.ID] = r
 	a.saveResponse(q.ID, r)

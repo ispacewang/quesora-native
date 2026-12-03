@@ -7,7 +7,9 @@ import (
 )
 
 // The wrong library allows a fresh attempt without changing the user's repeat preference.
-func (a *app) isReattempting() bool { return a.repeatPractice || a.onlyWrong }
+func (a *app) isReattempting() bool {
+	return a.repeatPractice || a.onlyWrong || a.studyScope != (studyFilter{})
+}
 
 // Practice statistics retain the last submitted response. The current visit
 // independently decides whether that response is visible or can be replaced.

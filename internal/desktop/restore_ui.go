@@ -79,6 +79,7 @@ func (a *app) acceptRestoredState(next *restorableState) {
 	if filepath.IsAbs(next.ShareDirectory) {
 		a.share.directory = next.ShareDirectory
 	}
+	a.clearStudyScope()
 	a.practiceRevision++
 	a.mistakeNoteID, a.mistakeNote, a.mistakeNoteError = "", "", ""
 	a.questions, a.answers, a.starred = next.Questions, next.Answers, next.Starred

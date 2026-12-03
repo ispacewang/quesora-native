@@ -12,6 +12,7 @@ import (
 
 // learningPreferences 是 SQLite 中的版本化设置快照；QuestionID 在题序重建后用于恢复位置。
 type learningPreferences struct {
+	Study                                             studyFilter `json:",omitzero"`
 	Version                                           int
 	Appearance                                        string
 	Rounded                                           bool
@@ -23,7 +24,7 @@ type learningPreferences struct {
 
 // preferences 在 UI 线程捕获可序列化值，并排序筛选集合，使去重比较不受 map 迭代顺序影响。
 func (a *app) preferences() learningPreferences {
-	p := learningPreferences{Version: 2, Appearance: a.appearance, Rounded: a.rounded, Dark: a.dark, Random: a.random, Quick: a.quick, Shuffle: a.shuffle, LeftOpen: a.leftOpen, RightOpen: a.rightOpen, Bank: a.bank, Filter: a.filter, ImportantOnly: a.importantOnly, OnlyWrong: a.onlyWrong, QuickPauseWrong: a.quickPauseWrong}
+	p := learningPreferences{Study: a.studyScope, Version: 2, Appearance: a.appearance, Rounded: a.rounded, Dark: a.dark, Random: a.random, Quick: a.quick, Shuffle: a.shuffle, LeftOpen: a.leftOpen, RightOpen: a.rightOpen, Bank: a.bank, Filter: a.filter, ImportantOnly: a.importantOnly, OnlyWrong: a.onlyWrong, QuickPauseWrong: a.quickPauseWrong}
 	if q, ok := a.current(); ok {
 		p.QuestionID = q.ID
 	}
@@ -133,6 +134,10 @@ func (a *app) applyPreferences(p learningPreferences) {
 			a.bank = names[0]
 		}
 		a.filter, a.filters, a.importantOnly, a.onlyWrong = "全部", nil, false, false
+	}
+	a.clearStudyScope()
+	if validBank && !a.onlyWrong {
+		a.setStudyScope(p.Study)
 	}
 	a.reorder()
 	index := 0

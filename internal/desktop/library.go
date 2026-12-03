@@ -189,6 +189,7 @@ func (a *app) finishImport(result importer.Result, qs []domain.Question, err err
 	a.savedWrong = false
 	a.exportOpen = false
 	a.syncStars()
+	a.clearStudyScope()
 	a.bank = result.Banks[0].Name
 	a.filter = "全部"
 	a.filters = nil
@@ -258,6 +259,7 @@ func (a *app) deleteSelectedBank() {
 			a.savedWrong = false
 			a.exportOpen = false
 			a.syncStars()
+			a.clearStudyScope()
 			a.bank = ""
 			if names := a.bankNames(); len(names) > 0 {
 				a.bank = names[0]
