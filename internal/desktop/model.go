@@ -17,6 +17,7 @@ type app struct {
 	share shareState
 	appearanceState
 	settingsState
+	mappingState
 	studyState
 	practiceState
 	mistakeState

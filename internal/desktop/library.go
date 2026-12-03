@@ -64,12 +64,14 @@ func (a *app) openImport() {
 		a.importError = false
 		a.importWarnings = nil
 		a.importPreview = nil
+		a.mappingState = mappingState{}
 	}
 }
 
 func (a *app) closeImport() {
 	a.importOpen = false
 	a.importPreview = nil
+	a.mappingState = mappingState{}
 }
 
 func (a *app) pickQuestionFile() {
@@ -107,6 +109,7 @@ func (a *app) startImport(paths []string) {
 	a.importError = false
 	a.importPreview = nil
 	a.importPreviewBank = 0
+	a.mappingState = mappingState{}
 	if len(paths) != 1 {
 		a.importError = true
 		a.importMessage = "请每次导入一个文件；同一 Excel 的多个工作表会自动拆分为题库。"
@@ -131,6 +134,8 @@ func (a *app) startImport(paths []string) {
 			if !a.importOpen {
 				return
 			}
+			a.mapBook = result.Source
+			a.mapFile = filename
 			if err != nil {
 				a.importError = true
 				a.importWarnings = result.Warnings

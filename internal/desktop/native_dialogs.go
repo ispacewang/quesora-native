@@ -15,15 +15,18 @@ func (a *app) libraryDialogs(c *ui.Context) {
 	t := c.Theme()
 	// Escape and backdrop dismissal are handled by DialogBase.
 	if !a.importOpen {
+		a.mappingState = mappingState{}
 		a.importPreview = nil
 	}
 	width := float32(448)
-	if a.importPreview != nil {
+	if a.importPreview != nil || a.mapOpen {
 		width = 608
 	}
 	nativeModal(c.Key("import-dialog"), &a.importOpen, func() {
 		ui.Column(c).FillWidth().Gap(12).Children(func() {
-			if p := a.importPreview; p != nil {
+			if a.mapOpen {
+				a.mappingEditor(c)
+			} else if p := a.importPreview; p != nil {
 				ui.Text(c, "导入预览").FontSize(18).FontWeight(600)
 				a.importPreviewView(c, p)
 			} else {
@@ -53,12 +56,20 @@ func (a *app) libraryDialogs(c *ui.Context) {
 				}
 				ui.Text(c, a.importMessage).FillWidth().FontSize(12).TextColor(color).Selectable()
 			}
-			if a.importPreview == nil && len(a.importWarnings) > 0 {
+			if !a.mapOpen && a.importPreview == nil && len(a.importWarnings) > 0 {
 				ui.Scroll(c.Key("import-warnings")).FillWidth().MaxHeight(100).Children(func() {
 					ui.Text(c, strings.Join(a.importWarnings, "\n")).FontSize(11).TextColor(t.TextMuted).FillWidth()
 				})
 			}
 			ui.Row(c).FillWidth().Justify(ui.End).Gap(8).Children(func() {
+				if a.mapOpen {
+					control(c, "back-to-preview", "取消调整", nil, outlineButton, func() { a.mapOpen = false; a.importMessage = "" }).Disabled(a.importBusy)
+					control(c, "apply-columns", "重新解析", nil, primaryButton, a.applyMapping).Disabled(a.importBusy)
+					return
+				}
+				if a.mapBook != nil && len(a.mapBook.Sheets) > 0 {
+					control(c, "map-columns", "手动指定列", nil, outlineButton, a.openMapping).Disabled(a.importBusy)
+				}
 				label := "关闭"
 				if a.importPreview != nil && !a.importBusy {
 					label = "取消"
