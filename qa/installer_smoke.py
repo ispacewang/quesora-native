@@ -144,6 +144,9 @@ def main():
             before = digest(db)
             # Deliberately omit /DIR: the upgrade must discover the previous path.
             run_setup(setup)
+            for name in ("doc", "docs", "README.md"):
+                if (custom / name).exists():
+                    raise AssertionError("Repository documentation in installation: " + name)
             state = installed_values()
             if not state or pathlib.Path(state["InstallLocation"]).resolve() != custom.resolve():
                 raise AssertionError("Upgrade forgot the previous installation directory")

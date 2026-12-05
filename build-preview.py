@@ -95,9 +95,8 @@ def build(stage, distribution, version, env, installer=False, iscc=None):
     for name, args in scenes:
         run([executable, "-snapshot", out / ("preview-" + name + ".png"), *args], stage, env)
     shutil.copy2(executable, distribution / executable.name)
-    for name in ("README.md", "LICENSE", "NOTICE", "CHANGELOG.md"):
+    for name in ("LICENSE", "NOTICE", "CHANGELOG.md"):
         shutil.copyfile(ROOT / name, distribution / name)
-    shutil.copytree(ROOT / "docs", distribution / "docs")
     licenses = distribution / "licenses"
     licenses.mkdir()
     for module_root in (stage, resource_module):
@@ -125,6 +124,8 @@ def build(stage, distribution, version, env, installer=False, iscc=None):
     # Only the freshly assembled distribution is archived; no local DB/caches.
     with zipfile.ZipFile(release_zip) as archive:
         for name in archive.namelist():
+            if name.split("/", 1)[0].casefold() in {"doc", "docs", "readme.md"}:
+                raise RuntimeError("Repository documentation in release ZIP: " + name)
             if name.lower().endswith((".db", ".sqlite", ".log", ".pem", ".key")) or name.startswith(("data/", ".")):
                 raise RuntimeError("Unexpected archive member: " + name)
     shutil.copy2(release_zip, out / "QuesoraNativePreview-windows-x64.zip")
