@@ -68,9 +68,7 @@ Source: "{#IconFile}"; DestDir: "{app}\icons"; DestName: "quesora-{#AppVersion}.
 Source: "{#DistDir}\QuesoraNativePreview.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#DistDir}\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#DistDir}\NOTICE"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#DistDir}\README.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#DistDir}\CHANGELOG.md"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#DistDir}\docs\*"; DestDir: "{app}\docs"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{#DistDir}\licenses\*"; DestDir: "{app}\licenses"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "installed.marker"; DestDir: "{app}"; DestName: ".quesora-native-installed"; Attribs: hidden; Flags: ignoreversion
 
