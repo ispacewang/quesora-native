@@ -83,7 +83,7 @@ func TestAppKitStandardWindowAndToolbar(t *testing.T) {
 			}
 		}
 		toolbar := macMessage(window, "toolbar")
-		if !a.macToolbar || toolbar == 0 || !objc.Send[bool](toolbar, objc.RegisterName("isVisible")) {
+		if toolbar == 0 || !objc.Send[bool](toolbar, objc.RegisterName("isVisible")) {
 			check = fmt.Errorf("missing visible NSToolbar")
 			return
 		}

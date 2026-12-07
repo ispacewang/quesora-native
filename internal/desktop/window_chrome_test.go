@@ -16,7 +16,6 @@ func TestMacWindowUsesOnlySystemChrome(t *testing.T) {
 		t.Fatalf("native window controls must remain enabled: %+v", opts)
 	}
 	for _, width := range []int{800, 1450} {
-		a.macToolbar = true
 		tt := ui.NewTester(a.view, float32(width), 500)
 		for _, label := range []string{"关闭窗口", "最小化", "最大化", "应用版本", "功能引导", "考试"} {
 			if _, found := tt.Find(label); found {

@@ -26,7 +26,6 @@ func (a *app) openMainWindow() {
 	var disposeToolbar func()
 	if a.macOS {
 		disposeToolbar = attachMacToolbar(a, win)
-		a.macToolbar = disposeToolbar != nil
 	}
 	if !a.macOS {
 		iconPNG, err := nativeAssets.ReadFile("resources/app-icon.png")
@@ -61,7 +60,6 @@ func (a *app) openMainWindow() {
 			if disposeToolbar != nil {
 				disposeToolbar()
 			}
-			a.macToolbar = false
 			a.win = nil
 			a.stopQuickAdvance()
 			a.persistWindowSession()
@@ -125,7 +123,7 @@ func (a *app) contentTitleHeight() float32 {
 }
 
 func (a *app) contentToolbarHeight() float32 {
-	if a.macToolbar {
+	if a.macOS {
 		return 0
 	}
 	return toolbarHeight

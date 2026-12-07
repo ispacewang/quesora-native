@@ -30,17 +30,16 @@ type app struct {
 	historyState
 	libraryState
 
-	ai         aiState
-	updates    updateState
-	toastLast  string
-	macOS      bool
-	macToolbar bool
-	helpOpen   bool
-	win        *mygo.Window
-	store      *questionStore
-	jobs       *libraryJobs
-	dispatch   func(func())
-	closed     bool
+	ai        aiState
+	updates   updateState
+	toastLast string
+	macOS     bool
+	helpOpen  bool
+	win       *mygo.Window
+	store     *questionStore
+	jobs      *libraryJobs
+	dispatch  func(func())
+	closed    bool
 }
 
 // newApp 提供离屏测试的示例初态；main 在真实启动时用本地题库替换示例。
