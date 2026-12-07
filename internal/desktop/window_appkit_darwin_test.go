@@ -82,8 +82,21 @@ func TestAppKitStandardWindowAndToolbar(t *testing.T) {
 				return
 			}
 		}
+		accessories := macMessage(window, "titlebarAccessoryViewControllers")
+		if int(macMessage(accessories, "count")) != 1 {
+			check = fmt.Errorf("missing native title-bar branding")
+			return
+		}
+		brand := macMessage(accessories, "objectAtIndex:", 0)
+		views := macMessage(macMessage(brand, "view"), "arrangedSubviews")
+		if int(macMessage(views, "count")) != 2 ||
+			macMessage(macMessage(views, "objectAtIndex:", 0), "image") == 0 ||
+			!objc.Send[bool](macMessage(macMessage(views, "objectAtIndex:", 1), "stringValue"), objc.RegisterName("isEqualToString:"), macString("Quesora")) {
+			check = fmt.Errorf("title bar must show app icon and Quesora")
+			return
+		}
 		toolbar := macMessage(window, "toolbar")
-		if !a.macToolbar || toolbar == 0 || !objc.Send[bool](toolbar, objc.RegisterName("isVisible")) {
+		if toolbar == 0 || !objc.Send[bool](toolbar, objc.RegisterName("isVisible")) {
 			check = fmt.Errorf("missing visible NSToolbar")
 			return
 		}
@@ -102,7 +115,7 @@ func TestAppKitStandardWindowAndToolbar(t *testing.T) {
 				found[cmd.id] = true
 			}
 		}
-		if len(found) != len(a.macStudyCommands()) {
+		if len(found) != len(a.macToolbarCommands()) || !found["settings"] || !found["help"] {
 			check = fmt.Errorf("missing standard toolbar items: %v", found)
 		}
 	})

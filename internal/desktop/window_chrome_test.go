@@ -16,7 +16,6 @@ func TestMacWindowUsesOnlySystemChrome(t *testing.T) {
 		t.Fatalf("native window controls must remain enabled: %+v", opts)
 	}
 	for _, width := range []int{800, 1450} {
-		a.macToolbar = true
 		tt := ui.NewTester(a.view, float32(width), 500)
 		for _, label := range []string{"关闭窗口", "最小化", "最大化", "应用版本", "功能引导", "考试"} {
 			if _, found := tt.Find(label); found {
@@ -33,6 +32,29 @@ func TestMacWindowUsesOnlySystemChrome(t *testing.T) {
 			t.Fatalf("history drawer must fit native content bounds: %+v", panel)
 		}
 		a.historyOpen = false
+	}
+}
+
+func TestMacToolbarSettingsAndHelpActions(t *testing.T) {
+	a := newApp()
+	a.macOS = true
+	commands := make(map[string]macCommand)
+	for _, cmd := range a.macToolbarCommands() {
+		commands[cmd.id] = cmd
+	}
+	for _, id := range []string{"browse", "exam", "history", "settings", "help"} {
+		if cmd, ok := commands[id]; !ok || cmd.symbol == "" || cmd.run == nil {
+			t.Fatalf("missing native toolbar action: %s", id)
+		}
+	}
+	commands["settings"].run()
+	if !a.settingsOpen {
+		t.Fatal("native settings action did not open settings")
+	}
+	a.settingsOpen = false
+	commands["help"].run()
+	if !a.helpOpen {
+		t.Fatal("native help action did not open the guide")
 	}
 }
 

@@ -78,7 +78,7 @@ func (a *app) renderView() {
 		if !a.macOS {
 			a.titlebar()
 		}
-		if !a.macToolbar {
+		if !a.macOS {
 			ui.Row().Key("toolbar").Style(style.Background(chromeBackground()), style.Width(style.Fill), style.Height(toolbarHeight), style.NoShrink(true), style.Padding(6, 16), style.BorderColor(style.Palette.Border.Alpha(.5)), style.Align(style.Center), style.BorderWidth(0, 0, 1, 0)).Children(func() {
 				control("help", "", helpIcon, ghostButton, func() { a.helpOpen = true }).Label("功能引导").Style(style.TextColor(style.Palette.Text), style.Padding(0)).Style(style.Width(28), style.Height(28)).Tooltip("功能引导")
 				control("settings", "设置", settingsIcon, ghostButton, a.openSettings).Label("设置").Style(style.TextColor(style.Palette.Text)).Tooltip("学习设置与数据备份")

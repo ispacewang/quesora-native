@@ -8,7 +8,16 @@ import (
 	"github.com/egoist/mygo"
 )
 
-const macUnifiedToolbarStyle = 3 // NSWindowToolbarStyleUnified
+const (
+	macUnifiedToolbarStyle = 3  // NSWindowToolbarStyleUnified
+	macTitleHidden         = 1  // NSWindowTitleHidden
+	macLayoutLeft          = 1  // NSLayoutAttributeLeft
+	macLayoutCenterY       = 10 // NSLayoutAttributeCenterY
+)
+
+type macViewSize struct {
+	width, height float64
+}
 
 type macToolbarSession struct {
 	app      *app
@@ -40,11 +49,48 @@ func macString(text string) objc.ID {
 	return macMessage(objc.ID(objc.GetClass("NSString")), "stringWithUTF8String:", text)
 }
 
+func attachMacTitleBrand(window objc.ID) {
+	app := macMessage(objc.ID(objc.GetClass("NSApplication")), "sharedApplication")
+	icon := macMessage(macMessage(app, "applicationIconImage"), "copy")
+	if icon == 0 {
+		return
+	}
+	defer macMessage(icon, "release")
+	macMessage(icon, "setSize:", macViewSize{18, 18})
+
+	image := macMessage(objc.ID(objc.GetClass("NSImageView")), "imageViewWithImage:", icon)
+	name := macMessage(objc.ID(objc.GetClass("NSTextField")), "labelWithString:", macString("Quesora"))
+	if image == 0 || name == 0 {
+		return
+	}
+	font := macMessage(objc.ID(objc.GetClass("NSFont")), "boldSystemFontOfSize:", float64(13))
+	macMessage(name, "setFont:", font)
+	views := macMessage(objc.ID(objc.GetClass("NSMutableArray")), "array")
+	macMessage(views, "addObject:", image)
+	macMessage(views, "addObject:", name)
+	stack := macMessage(objc.ID(objc.GetClass("NSStackView")), "stackViewWithViews:", views)
+	controller := macMessage(objc.ID(objc.GetClass("NSTitlebarAccessoryViewController")), "new")
+	if stack == 0 || controller == 0 {
+		macMessage(controller, "release")
+		return
+	}
+	defer macMessage(controller, "release")
+	macMessage(stack, "setOrientation:", 0)
+	macMessage(stack, "setAlignment:", macLayoutCenterY)
+	macMessage(stack, "setSpacing:", float64(6))
+	macMessage(stack, "setFrameSize:", macViewSize{105, 24})
+	macMessage(controller, "setView:", stack)
+	macMessage(controller, "setLayoutAttribute:", macLayoutLeft)
+	macMessage(window, "addTitlebarAccessoryViewController:", controller)
+	macMessage(window, "setTitleVisibility:", macTitleHidden)
+}
+
 func attachMacToolbar(a *app, win *mygo.Window) func() {
 	window := objc.ID(win.NativeHandle())
 	if window == 0 {
 		return nil
 	}
+	attachMacTitleBrand(window)
 	class, err := macToolbarDelegate()
 	if err != nil {
 		log.Printf("macOS 工具栏初始化失败：%v", err)
@@ -52,13 +98,13 @@ func attachMacToolbar(a *app, win *mygo.Window) func() {
 	}
 	delegate := macMessage(objc.ID(class), "new")
 	toolbar := macMessage(objc.ID(objc.GetClass("NSToolbar")), "alloc")
-	toolbar = macMessage(toolbar, "initWithIdentifier:", macString("QuesoraStudyToolbar"))
+	toolbar = macMessage(toolbar, "initWithIdentifier:", macString("QuesoraStudyToolbar.v2"))
 	if delegate == 0 || toolbar == 0 {
 		macMessage(delegate, "release")
 		macMessage(toolbar, "release")
 		return nil
 	}
-	macToolbarSessions[delegate] = macToolbarSession{app: a, win: win, commands: a.macStudyCommands()}
+	macToolbarSessions[delegate] = macToolbarSession{app: a, win: win, commands: a.macToolbarCommands()}
 	macMessage(toolbar, "setAllowsUserCustomization:", true)
 	macMessage(toolbar, "setAutosavesConfiguration:", true)
 	macMessage(toolbar, "setDelegate:", delegate)

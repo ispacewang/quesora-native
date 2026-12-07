@@ -26,7 +26,6 @@ func (a *app) openMainWindow() {
 	var disposeToolbar func()
 	if a.macOS {
 		disposeToolbar = attachMacToolbar(a, win)
-		a.macToolbar = disposeToolbar != nil
 	}
 	if !a.macOS {
 		iconPNG, err := nativeAssets.ReadFile("resources/app-icon.png")
@@ -61,7 +60,6 @@ func (a *app) openMainWindow() {
 			if disposeToolbar != nil {
 				disposeToolbar()
 			}
-			a.macToolbar = false
 			a.win = nil
 			a.stopQuickAdvance()
 			a.persistWindowSession()
@@ -109,7 +107,7 @@ func (a *app) windowOptions() mygo.WindowOptions {
 		Content: ui.View(a.view),
 	}
 	if a.macOS {
-		opts.Title = "题库练习"
+		opts.Title = "Quesora"
 		opts.TitleBarStyle = mygo.TitleBarDefault
 		opts.TitleBarHeight = 0
 		opts.Vibrancy = mygo.VibrancyWindow
@@ -125,7 +123,7 @@ func (a *app) contentTitleHeight() float32 {
 }
 
 func (a *app) contentToolbarHeight() float32 {
-	if a.macToolbar {
+	if a.macOS {
 		return 0
 	}
 	return toolbarHeight
@@ -152,6 +150,14 @@ func (a *app) macStudyCommands() []macCommand {
 		{"exam", "开始考试", "square.and.pencil", func() bool { return a.exam == nil && !a.ai.Busy && !a.ai.Saving }, a.openExamSetup},
 		{"history", "学习记录", "clock.arrow.circlepath", func() bool { return true }, a.openHistory},
 	}
+}
+
+func (a *app) macToolbarCommands() []macCommand {
+	always := func() bool { return true }
+	return append(a.macStudyCommands(),
+		macCommand{"settings", "设置", "gearshape", always, a.openSettings},
+		macCommand{"help", "功能引导", "questionmark.circle", always, func() { a.helpOpen = true }},
+	)
 }
 
 func (a *app) configureMacMenu() {
