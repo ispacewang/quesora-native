@@ -46,7 +46,7 @@ jobs:
           go tool mygo build -platform darwin/universal -o build/macos -sign -
           bundle=build/macos/darwin-universal/QuesoraNativePreview.app
           executable="$bundle/Contents/MacOS/QuesoraNativePreview"
-          lipo -verify_arch arm64 x86_64 "$executable"
+          lipo "$executable" -verify_arch arm64 x86_64
           codesign --verify --deep --strict "$bundle"
           test -f "$bundle/Contents/Resources/licenses/LICENSE"
           test ! -e "$bundle/Contents/Resources/docs"
