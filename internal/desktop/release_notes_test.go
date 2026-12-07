@@ -73,7 +73,7 @@ func TestReleaseNotesManualAccessAndLayout(t *testing.T) {
 	tt := ui.NewTester(a.view, 1450, 1050)
 	click(t, tt, "设置")
 	click(t, tt, "查看更新公告")
-	if !a.updates.notesOpen || !tt.HasText("当前版本 v"+buildinfo.Version) || !tt.HasText("选题练习与数学题库") {
+	if !a.updates.notesOpen || !tt.HasText("当前版本 v"+buildinfo.Version) || !tt.HasText("macOS 原生窗口预览") {
 		t.Fatal("manual access did not display the current version and its changes")
 	}
 	narrow := ui.NewTester(a.view, 800, 500)
