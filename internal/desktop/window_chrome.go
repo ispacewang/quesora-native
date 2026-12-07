@@ -107,7 +107,7 @@ func (a *app) windowOptions() mygo.WindowOptions {
 		Content: ui.View(a.view),
 	}
 	if a.macOS {
-		opts.Title = "题库练习"
+		opts.Title = "Quesora"
 		opts.TitleBarStyle = mygo.TitleBarDefault
 		opts.TitleBarHeight = 0
 		opts.Vibrancy = mygo.VibrancyWindow
@@ -150,6 +150,14 @@ func (a *app) macStudyCommands() []macCommand {
 		{"exam", "开始考试", "square.and.pencil", func() bool { return a.exam == nil && !a.ai.Busy && !a.ai.Saving }, a.openExamSetup},
 		{"history", "学习记录", "clock.arrow.circlepath", func() bool { return true }, a.openHistory},
 	}
+}
+
+func (a *app) macToolbarCommands() []macCommand {
+	always := func() bool { return true }
+	return append(a.macStudyCommands(),
+		macCommand{"settings", "设置", "gearshape", always, a.openSettings},
+		macCommand{"help", "功能引导", "questionmark.circle", always, func() { a.helpOpen = true }},
+	)
 }
 
 func (a *app) configureMacMenu() {

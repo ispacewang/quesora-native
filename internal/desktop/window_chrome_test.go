@@ -35,6 +35,29 @@ func TestMacWindowUsesOnlySystemChrome(t *testing.T) {
 	}
 }
 
+func TestMacToolbarSettingsAndHelpActions(t *testing.T) {
+	a := newApp()
+	a.macOS = true
+	commands := make(map[string]macCommand)
+	for _, cmd := range a.macToolbarCommands() {
+		commands[cmd.id] = cmd
+	}
+	for _, id := range []string{"browse", "exam", "history", "settings", "help"} {
+		if cmd, ok := commands[id]; !ok || cmd.symbol == "" || cmd.run == nil {
+			t.Fatalf("missing native toolbar action: %s", id)
+		}
+	}
+	commands["settings"].run()
+	if !a.settingsOpen {
+		t.Fatal("native settings action did not open settings")
+	}
+	a.settingsOpen = false
+	commands["help"].run()
+	if !a.helpOpen {
+		t.Fatal("native help action did not open the guide")
+	}
+}
+
 func TestMacSettingsUsePlatformActions(t *testing.T) {
 	a := newApp()
 	a.macOS = true
