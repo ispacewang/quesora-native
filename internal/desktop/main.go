@@ -8,7 +8,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
-	"time"
+	"runtime"
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
@@ -21,7 +21,7 @@ import (
 func Run() {
 	snapshot := flag.String("snapshot", "", "render a preview PNG")
 	dark := flag.Bool("dark", false, "dark appearance")
-	rounded := flag.Bool("rounded", false, "rounded appearance in snapshots")
+	rounded := flag.Bool("rounded", defaultRounded, "rounded appearance in snapshots")
 	showUpload := flag.Bool("show-upload", false, "open upload dialog")
 	dataDir := flag.String("data-dir", "", "directory for native question data")
 	scene := flag.String("scene", "single", "preview scenario")
@@ -33,6 +33,7 @@ func Run() {
 		}
 	})
 	a := newApp()
+	a.macOS = runtime.GOOS == "darwin"
 	a.dark = *dark
 	if darkSpecified {
 		a.appearance = "light"
@@ -143,66 +144,34 @@ func Run() {
 		}
 	}
 	a.loadShareDirectory()
-	a.configureAI()
+	if !a.macOS {
+		a.configureAI()
+	}
 	a.jobs = newLibraryJobs()
 	defer a.jobs.close()
+	if initErr != nil {
+		a.importOpen = true
+		a.importError = true
+		a.importMessage = "加载本地题库失败：" + initErr.Error()
+	}
 	mygo.App.WhenReady(func() {
 		a.configureAppearance()
-		a.win = mygo.NewWindow(mygo.WindowOptions{Title: "Quesora · 原生界面还原", Width: 1450, Height: 800, MinWidth: 800, MinHeight: 500, TitleBarStyle: mygo.TitleBarHidden, TitleBarHeight: 44, Vibrancy: mygo.VibrancyMica, Content: ui.View(a.view)})
-		// Set both native window icon sizes from the reviewed artwork instead of a cached EXE icon.
-		iconPNG, iconErr := nativeAssets.ReadFile("resources/app-icon.png")
-		if iconErr == nil {
-			iconErr = a.win.SetIcon(iconPNG)
-		}
-		if iconErr != nil {
-			log.Print("设置窗口图标失败：", iconErr)
-		}
-		a.dispatch = a.win.Update
-		a.configureShare(a.win)
-		a.configureUpdater()
-		a.pickBackup = func() (string, error) {
-			return mygo.Dialog.Save(mygo.SaveDialogOptions{Parent: a.win, Title: "备份全部题库与记录", DefaultPath: "Quesora备份-" + time.Now().Format("20060102-150405") + ".db", Filters: []mygo.FileFilter{{Name: "Quesora 数据备份", Extensions: []string{"db"}}}})
-		}
-		a.pickRestore = func() (string, error) {
-			paths, err := mygo.Dialog.Open(mygo.OpenDialogOptions{Parent: a.win, Title: "选择原生数据库备份", Filters: []mygo.FileFilter{{Name: "Quesora 数据备份", Extensions: []string{"db"}}}})
-			if err != nil || len(paths) == 0 {
-				return "", err
-			}
-			return paths[0], nil
-		}
-		a.showDataFolder = func() error { return mygo.Shell.OpenPath(filepath.Dir(a.store.path())) }
-		a.pickFile = func() ([]string, error) {
-			return mygo.Dialog.Open(mygo.OpenDialogOptions{Parent: a.win, Title: "上传题库", Filters: []mygo.FileFilter{{Name: "题库文件", Extensions: []string{"xlsx", "xls", "csv"}}}})
-		}
-		a.win.OnClosed(func() {
-			if a.themeOff != nil {
-				a.themeOff()
-			}
-			if a.ai.cancel != nil {
-				a.ai.cancel()
-			}
-			if a.updates.cancel != nil {
-				a.updates.cancel()
-			}
-			a.stopExamDraftTimer()
-			if !a.restoreBusy {
-				a.persistPreferences()
-				a.persistExamDraft()
-			}
-			a.closed = true
-		})
-		a.win.OnFileDrop(func(e *mygo.FileDropEvent) {
-			paths := append([]string(nil), e.Paths...)
-			a.win.Update(func() {
-				if !a.closed {
-					a.startImport(paths)
+		if a.macOS {
+			// Keep the application and its data session alive after the red button
+			// closes the window. Dock activation creates a new native window.
+			a.dispatch = a.dispatchMacUpdate
+			a.configureMacMenu()
+			mygo.App.OnWindowAllClosed(func() {})
+			mygo.App.OnActivate(func(bool) {
+				if a.win == nil && !a.closed {
+					a.openMainWindow()
 				}
 			})
-		})
-		if initErr != nil {
-			a.importOpen = true
-			a.importError = true
-			a.importMessage = "加载本地题库失败：" + initErr.Error()
+			mygo.App.OnQuit(a.shutdown)
+		}
+		a.openMainWindow()
+		if !a.macOS {
+			a.configureUpdater()
 		}
 	})
 	if err := mygo.App.Run(); err != nil {

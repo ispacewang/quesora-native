@@ -85,7 +85,7 @@ func (a *app) restorePreferences() error {
 
 // decodeLearningPreferences validates persisted versions without consulting window or app state.
 func decodeLearningPreferences(raw string) (learningPreferences, error) {
-	var p learningPreferences
+	p := learningPreferences{Rounded: defaultRounded}
 	if err := json.Unmarshal([]byte(raw), &p); err != nil {
 		return p, err
 	}

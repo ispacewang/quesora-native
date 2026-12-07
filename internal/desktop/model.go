@@ -28,6 +28,7 @@ type app struct {
 	ai        aiState
 	updates   updateState
 	toastLast string
+	macOS     bool
 	helpOpen  bool
 	win       *mygo.Window
 	store     *questionStore
@@ -40,7 +41,7 @@ type app struct {
 func newApp() *app {
 	loadNativeAssets()
 	return &app{
-		appearanceState: appearanceState{appearance: "system"},
+		appearanceState: appearanceState{appearance: "system", rounded: defaultRounded},
 		libraryState:    libraryState{questions: demoQuestions()},
 		practiceState:   practiceState{bank: "数学基础", filter: "全部", answers: map[string]domain.Response{}, starred: map[string]bool{}, leftOpen: true, rightOpen: true},
 		ai:              newAIState(),

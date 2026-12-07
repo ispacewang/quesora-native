@@ -3,6 +3,8 @@ package desktop
 
 import "github.com/egoist/mygo/ui"
 
+const defaultRounded = true
+
 func scaledCornerRadius(rounded bool, extent float32) float32 {
 	if !rounded {
 		return 0
@@ -10,7 +12,8 @@ func scaledCornerRadius(rounded bool, extent float32) float32 {
 	return min(16, max(0, extent/5))
 }
 func cornerRadius(c *ui.Context, extent float32) float32 {
-	return scaledCornerRadius(c.Theme().Radius > 0, extent)
+	base := c.Theme().Radius
+	return min(base*2, max(0, extent*base/40))
 }
 func (a *app) setRounded(rounded bool) { a.rounded = rounded; a.persistPreferences() }
 func (a *app) cornerSettings(c *ui.Context) {

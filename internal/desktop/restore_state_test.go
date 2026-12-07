@@ -23,7 +23,7 @@ func TestRestoreWithoutPreferencesResetsPriorSessionModes(t *testing.T) {
 	a.leftOpen, a.rightOpen = true, true
 	a.order = []string{"stale"}
 	a.acceptRestoredState(next)
-	if a.rounded || a.dark || a.random || a.quick || a.importantOnly || a.onlyWrong || a.leftOpen || a.rightOpen || a.appearance != "system" || a.filter != "全部" || len(a.filters) != 0 || !a.shuffle {
+	if !a.rounded || a.dark || a.random || a.quick || a.importantOnly || a.onlyWrong || a.leftOpen || a.rightOpen || a.appearance != "system" || a.filter != "全部" || len(a.filters) != 0 || !a.shuffle {
 		t.Fatal("previous session leaked into backup defaults", a.preferences())
 	}
 	if len(a.order) != 0 {

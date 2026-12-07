@@ -63,6 +63,6 @@ func (a *app) appearanceSettings(c *ui.Context) {
 				control(c, v.ID, v.Name, nil, style, func() { a.setAppearance(v.ID) }).Label("外观：" + v.Name).Grow(1).Basis(0)
 			}
 		})
-		ui.Text(c, "跟随系统会响应 Windows 外观变化；手动选择会在下次启动时保留。").FillWidth().FontSize(11).LineHeight(1.5).TextColor(c.Theme().TextMuted)
+		ui.Text(c, "跟随系统会响应系统外观变化；手动选择会在下次启动时保留。").FillWidth().FontSize(11).LineHeight(1.5).TextColor(c.Theme().TextMuted)
 	})
 }
