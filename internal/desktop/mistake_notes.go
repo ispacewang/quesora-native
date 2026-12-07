@@ -4,6 +4,7 @@ package desktop
 import (
 	"strings"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/ispacewang/quesora-native/internal/domain"
@@ -54,48 +55,57 @@ func (a *app) saveMistakeNote() {
 	}
 }
 
-func (a *app) mistakeNoteEditor(c *ui.Context, q domain.Question, r domain.Response) {
+func (a *app) mistakeNoteEditor(q domain.Question, r domain.Response) {
 	if a.mistakeNoteID != q.ID {
 		a.mistakeNoteID = q.ID
 		a.mistakeNote = r.Note
 		a.mistakeNoteError = ""
 	}
-	t := c.Theme()
-	ui.Column(c.Key("mistake-note")).FillWidth().Radius(cornerRadius(c, 80)).Padding(16).Gap(10).
-		Border(1, t.Border.Alpha(.6)).Background(t.Background).Children(func() {
-		ui.Row(c).FillWidth().AlignItems(ui.Center).Children(func() {
-			ui.Text(c, "我的备注").FontSize(10).FontWeight(600).TextColor(t.TextMuted)
-			ui.Spacer(c)
-			if a.mistakeNoteError == "" && strings.TrimSpace(a.mistakeNote) == r.Note && r.Note != "" {
-				ui.Text(c, "已保存").FontSize(10).TextColor(t.Success)
+
+	draft := boundValue(&a.mistakeNote)
+	noteError := ui.NewSignal(a.mistakeNoteError)
+	ui.Column().Key("mistake-note").Style(s.Width(s.Fill), s.Radius(cornerRadius(80)), s.Padding(16), s.Gap(10), s.BorderWidth(1), s.BorderColor(s.Palette.
+		Border.Alpha(.6)), s.Background(s.Palette.
+		Background)).Children(func() {
+		ui.Row().Style(s.Width(s.Fill), s.Align(s.Center)).Children(func() {
+			ui.Text("我的备注").Style(s.FontSize(10), s.FontWeight(600), s.TextColor(s.Palette.TextMuted))
+			ui.Spacer()
+			ui.Dynamic(func() {
+				if noteError.Get() == "" && strings.TrimSpace(draft.Get()) == r.Note && r.Note != "" {
+					ui.Text("已保存").Style(s.FontSize(10), s.TextColor(s.Palette.Success))
+				}
+			})
+		})
+		ui.TextArea(draft).
+			Placeholder("写下这题为什么错、下次要注意什么…").Key("draft").Label("错题备注").Style(s.Width(s.Fill), s.Height(80), s.FontSize(12), s.Radius(cornerRadius(80))).
+			Disabled(a.mistakeNoteSaving).OnChange(func() { a.mistakeNoteError = ""; noteError.Set("") })
+		ui.Dynamic(func() {
+			if message := noteError.Get(); message != "" {
+				ui.Text(message).Style(s.Width(s.Fill), s.FontSize(11), s.TextColor(s.Palette.Danger))
 			}
 		})
-		ui.TextArea(c.Key("draft"), &a.mistakeNote).Label("错题备注").FillWidth().Height(80).
-			FontSize(12).Radius(cornerRadius(c, 80)).Placeholder("写下这题为什么错、下次要注意什么…").
-			Disabled(a.mistakeNoteSaving).OnChange(func() { a.mistakeNoteError = "" })
-		if a.mistakeNoteError != "" {
-			ui.Text(c, a.mistakeNoteError).FillWidth().FontSize(11).TextColor(t.Danger)
-		}
-		ui.Row(c).FillWidth().Justify(ui.End).Children(func() {
+
+		ui.Row().Style(s.Width(s.Fill), s.Justify(s.End)).Children(func() {
 			label := "保存备注"
 			if a.mistakeNoteSaving {
 				label = "保存中…"
 			}
-			control(c, "save", label, nil, outlineButton, a.saveMistakeNote).Label("保存备注").
-				Disabled(a.store == nil || a.mistakeNoteSaving || strings.TrimSpace(a.mistakeNote) == r.Note)
+			control("save", label, nil, outlineButton, a.saveMistakeNote).Label("保存备注").
+				Disabled(func() bool { return a.store == nil || a.mistakeNoteSaving || strings.TrimSpace(draft.Get()) == r.Note })
 		})
 	})
 }
 
 // mistakeNoteSummary shares the saved-note presentation between the sidebar and history.
-func mistakeNoteSummary(c *ui.Context, note string) {
+func mistakeNoteSummary(note string) {
 	if note == "" {
 		return
 	}
-	t := c.Theme()
-	ui.Column(c.Key("saved-note")).FillWidth().Radius(cornerRadius(c, 48)).Padding(8).Gap(4).
-		Border(1, t.Border.Alpha(.5)).Background(t.Background).Children(func() {
-		ui.Text(c, "我的备注").FontSize(10).FontWeight(600).TextColor(t.TextMuted)
-		ui.Text(c, note).FillWidth().FontSize(11).LineHeight(1.6)
+
+	ui.Column().Key("saved-note").Style(s.Width(s.Fill), s.Radius(cornerRadius(48)), s.Padding(8), s.Gap(4), s.BorderWidth(1), s.BorderColor(s.Palette.
+		Border.Alpha(.5)), s.Background(s.Palette.
+		Background)).Children(func() {
+		ui.Text("我的备注").Style(s.FontSize(10), s.FontWeight(600), s.TextColor(s.Palette.TextMuted))
+		ui.Text(note).Style(s.Width(s.Fill), s.FontSize(11), s.LineHeight(1.6))
 	})
 }

@@ -66,7 +66,7 @@ func Run() {
 		preview := ui.NewTester(a.view, 1450, 800)
 		if *scene == "mistake-note" {
 			// Show the note editor below the result, without touching real user data.
-			preview.Scroll(700, 600, 0, 800)
+			preview.Scroll(ui.Point{X: 700, Y: 600}, 0, 800)
 		}
 		if err = png.Encode(f, preview.Image()); err != nil {
 			log.Fatal(err)

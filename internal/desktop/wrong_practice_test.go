@@ -58,7 +58,7 @@ func TestPracticeFilterCountsAndExtendedQuickShortcuts(t *testing.T) {
 	if _, ok := tt.Find(label); ok {
 		t.Fatal("releasing Shift should hide inactive counts")
 	}
-	tt.KeyDown(ui.KeyE)
+	tt.Key(0, ui.KeyE)
 	if a.chosen != 1<<1 {
 		t.Fatalf("E should select the fifth visible option: mask %b", a.chosen)
 	}

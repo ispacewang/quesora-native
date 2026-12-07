@@ -6,7 +6,7 @@ tool github.com/egoist/mygo/cmd/mygo
 
 require (
 	github.com/ebitengine/purego v0.11.2
-	github.com/egoist/mygo v0.10.0
+	github.com/egoist/mygo v1.0.0-beta.2
 	github.com/extrame/xls v0.0.1
 	github.com/go-opentype/opentype v0.25.0
 	github.com/go-pdf/fpdf v0.9.0

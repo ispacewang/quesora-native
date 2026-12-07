@@ -292,10 +292,11 @@ func TestUploadUIEndToEnd(t *testing.T) {
 	if qs, err := a.store.LoadQuestions(); err != nil || len(qs) != 0 || !tt.HasText("导入预览") {
 		t.Fatalf("the preview must appear before any database write: %v, %d questions", err, len(qs))
 	}
-	narrow := ui.NewTester(a.view, 800, 500)
-	if r, ok := narrow.Find("确认导入"); !ok || r.H <= 0 || r.Y < 0 || r.Y+r.H > 500 {
+	tt.Resize(800, 500)
+	if r, ok := tt.Find("确认导入"); !ok || r.H <= 0 || r.Y < 0 || r.Y+r.H > 500 {
 		t.Fatalf("confirmation outside the small window: %+v", r)
 	}
+	tt.Resize(1450, 860)
 	click(t, tt, "关闭")
 	if qs, err := a.store.LoadQuestions(); err != nil || len(qs) != 0 {
 		t.Fatalf("cancelling a preview wrote questions: %v, %d", err, len(qs))
@@ -329,6 +330,7 @@ func TestUploadUIEndToEnd(t *testing.T) {
 		t.Fatal("duplicate handling", a.importMessage)
 	}
 	a.importOpen = false
+	a.refreshView()
 	tt.Frame()
 	click(t, tt, "删除题库：测试题库")
 	click(t, tt, "确认删除")

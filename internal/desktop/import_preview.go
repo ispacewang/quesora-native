@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/ispacewang/quesora-native/internal/domain"
@@ -41,60 +42,59 @@ func newImportPreview(filename string, result importer.Result) *importPreview {
 	return p
 }
 
-func (a *app) importPreviewView(c *ui.Context, p *importPreview) {
-	t := c.Theme()
+func (a *app) importPreviewView(p *importPreview) {
 	bank := p.result.Banks[a.importPreviewBank]
-	ui.Text(c, p.filename).Label("导入源文件").FillWidth().SingleLine().FontSize(12).TextColor(t.TextMuted)
-	ui.Text(c, fmt.Sprintf("识别到 %d 个题库，共 %d 道题。", len(p.result.Banks), p.total)).FontSize(14).FontWeight(600)
+	ui.Text(p.filename).Label("导入源文件").Style(s.Width(s.Fill), s.SingleLine(true), s.FontSize(12), s.TextColor(s.Palette.TextMuted))
+	ui.Textf("识别到 %d 个题库，共 %d 道题。", len(p.result.Banks), p.total).Style(s.FontSize(14), s.FontWeight(600))
 	if len(p.result.Banks) > 1 {
-		control(c, "preview-bank", bank.Name+" ▾", bookIcon, outlineButton, nil).Label("预览其他工作表").MaxWidth(360).Height(28).Disabled(a.importBusy).Menu(func(menu *ui.Menu) {
+		control("preview-bank", bank.Name+" ▾", bookIcon, outlineButton, nil).Label("预览其他工作表").Style(s.MaxWidth(360), s.Height(28)).Disabled(a.importBusy).Menu(func(menu *ui.Menu) {
 			for i, item := range p.result.Banks {
-				if menu.Item(fmt.Sprintf("%s（%d 题）", item.Name, len(item.Questions))).Checked(i == a.importPreviewBank).Chosen() {
+				menu.Item(fmt.Sprintf("%s（%d 题）", item.Name, len(item.Questions))).Checked(i == a.importPreviewBank).OnClick(afterViewChange(func() {
 					a.importPreviewBank = i
 					p.expanded = 0
-				}
+				}))
 			}
 		})
 	} else {
-		ui.Text(c, bank.Name).Label("预览题库名称").FillWidth().SingleLine().FontSize(12).TextColor(t.TextMuted)
+		ui.Text(bank.Name).Label("预览题库名称").Style(s.Width(s.Fill), s.SingleLine(true), s.FontSize(12), s.TextColor(s.Palette.TextMuted))
 	}
-	_, height := c.Size()
-	ui.Scroll(c.Key("preview-details-" + bank.Name)).Label("导入预览明细").FillWidth().MaxHeight(max(96, min(456, height-260))).Children(func() {
-		ui.Column(c).FillWidth().Gap(12).Padding(0, 8, 2, 0).Children(func() {
+	_, height := contextDimensions()
+	ui.ScrollView().Key("preview-details-"+bank.Name).Label("导入预览明细").Style(s.Width(s.Fill), s.MaxHeight(max(96, min(456, height-260)))).Children(func() {
+		ui.Column().Style(s.Width(s.Fill), s.Gap(12), s.Padding(0, 8, 2, 0)).Children(func() {
 			var counts []string
 			for _, kind := range domain.QuestionKinds() {
 				if n := p.counts[a.importPreviewBank][kind]; n > 0 {
 					counts = append(counts, fmt.Sprintf("%s %d", kind, n))
 				}
 			}
-			ui.Text(c, strings.Join(counts, "  ·  ")).FillWidth().FontSize(11).TextColor(t.TextMuted)
+			ui.Text(strings.Join(counts, "  ·  ")).Style(s.Width(s.Fill), s.FontSize(11), s.TextColor(s.Palette.TextMuted))
 			if warnings := p.result.Warnings; len(warnings) > 0 {
 				const warningsPerPage = 8
 				pages := (len(warnings) + warningsPerPage - 1) / warningsPerPage
 				start := p.warningPage * warningsPerPage
-				ui.Column(c).FillWidth().Gap(6).Padding(8, 10).Background(t.Surface).Children(func() {
-					ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(6).Children(func() {
-						ui.Text(c, fmt.Sprintf("解析提示（%d 条）", len(warnings))).FontSize(12).FontWeight(600)
+				ui.Column().Style(s.Width(s.Fill), s.Gap(6), s.Padding(8, 10), s.Background(s.Palette.Surface)).Children(func() {
+					ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(6)).Children(func() {
+						ui.Textf("解析提示（%d 条）", len(warnings)).Style(s.FontSize(12), s.FontWeight(600))
 						if pages > 1 {
-							ui.Spacer(c)
-							control(c, "previous-warning-page", "", leftIcon, ghostButton, func() { p.warningPage-- }).Label("上一页解析提示").Size(24, 24).Padding(0).Disabled(p.warningPage == 0)
-							ui.Text(c, fmt.Sprintf("%d / %d", p.warningPage+1, pages)).FontSize(11).TextColor(t.TextMuted)
-							control(c, "next-warning-page", "", rightIcon, ghostButton, func() { p.warningPage++ }).Label("下一页解析提示").Size(24, 24).Padding(0).Disabled(p.warningPage+1 == pages)
+							ui.Spacer()
+							control("previous-warning-page", "", leftIcon, ghostButton, func() { p.warningPage-- }).Label("上一页解析提示").Style(s.Width(24), s.Height(24)).Style(s.Padding(0)).Disabled(p.warningPage == 0)
+							ui.Textf("%d / %d", p.warningPage+1, pages).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted))
+							control("next-warning-page", "", rightIcon, ghostButton, func() { p.warningPage++ }).Label("下一页解析提示").Style(s.Width(24), s.Height(24)).Style(s.Padding(0)).Disabled(p.warningPage+1 == pages)
 						}
 					})
 					for _, warning := range warnings[start:min(start+warningsPerPage, len(warnings))] {
-						ui.Text(c, warning).FillWidth().FontSize(11).TextColor(t.TextMuted)
+						ui.Text(warning).Style(s.Width(s.Fill), s.FontSize(11), s.TextColor(s.Palette.TextMuted))
 					}
 				})
 			}
-			ui.Row(c).FillWidth().AlignItems(ui.Center).Children(func() {
-				ui.Text(c, "样题").FontSize(12).FontWeight(600)
-				ui.Spacer(c)
+			ui.Row().Style(s.Width(s.Fill), s.Align(s.Center)).Children(func() {
+				ui.Text("样题").Style(s.FontSize(12), s.FontWeight(600))
+				ui.Spacer()
 				label := "每种题型看一道"
 				if p.byKind {
 					label = "查看前 3 题"
 				}
-				control(c, "sample-mode", label, nil, outlineButton, func() { p.byKind = !p.byKind; p.expanded = 0 })
+				control("sample-mode", label, nil, outlineButton, func() { p.byKind = !p.byKind; p.expanded = 0 })
 			})
 			positions := []int{0, 1, 2}[:min(3, len(bank.Questions))]
 			if p.byKind {
@@ -103,13 +103,13 @@ func (a *app) importPreviewView(c *ui.Context, p *importPreview) {
 			for _, pos := range positions {
 				q := bank.Questions[pos]
 				full := p.expanded == pos+1
-				ui.Column(c).FillWidth().Gap(4).Padding(10, 12).Border(1, t.Border.Alpha(.5)).Radius(cornerRadius(c, 64)).Children(func() {
-					ui.Text(c, fmt.Sprintf("%s · 原表第 %v 行", q.Kind, q.Meta["来源行"])).FontSize(10).TextColor(t.TextMuted)
+				ui.Column().Style(s.Width(s.Fill), s.Gap(4), s.Padding(10, 12), s.BorderWidth(1), s.BorderColor(s.Palette.Border.Alpha(.5)), s.Radius(cornerRadius(64))).Children(func() {
+					ui.Textf("%s · 原表第 %v 行", q.Kind, q.Meta["来源行"]).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted))
 					if full {
-						mathText(c, q.Prompt, 14, t.Text).FillWidth()
-						questionDiagram(c, q, false)
+						mathText(q.Prompt, 14, s.Palette.Text).Style(s.Width(s.Fill))
+						questionDiagram(q, false)
 					} else {
-						ui.Text(c, q.Prompt).FillWidth().SingleLine().FontSize(13).FontWeight(500)
+						ui.Text(q.Prompt).Style(s.Width(s.Fill), s.SingleLine(true), s.FontSize(13), s.FontWeight(500))
 					}
 					if len(q.Options) > 0 {
 						options := make([]string, len(q.Options))
@@ -118,10 +118,10 @@ func (a *app) importPreviewView(c *ui.Context, p *importPreview) {
 						}
 						if full {
 							for _, option := range options {
-								mathText(c, option, 13, t.Text).FillWidth()
+								mathText(option, 13, s.Palette.Text).Style(s.Width(s.Fill))
 							}
 						} else {
-							ui.Text(c, strings.Join(options, "   ")).FillWidth().SingleLine().FontSize(11).TextColor(t.TextMuted)
+							ui.Text(strings.Join(options, "   ")).Style(s.Width(s.Fill), s.SingleLine(true), s.FontSize(11), s.TextColor(s.Palette.TextMuted))
 						}
 					}
 					answer := q.TextAnswer
@@ -129,24 +129,24 @@ func (a *app) importPreviewView(c *ui.Context, p *importPreview) {
 						answer = domain.Letters(q.Answer)
 					}
 					if full {
-						mathTextPrefix(c, "答案：", answer, 13, t.Success, 300).FillWidth()
+						mathTextPrefix("答案：", answer, 13, s.Palette.Success, 300).Style(s.Width(s.Fill))
 						if q.Explanation != "" {
-							mathTextPrefix(c, "解析：", q.Explanation, 13, t.TextMuted, 300).FillWidth()
+							mathTextPrefix("解析：", q.Explanation, 13, s.Palette.TextMuted, 300).Style(s.Width(s.Fill))
 						}
 					} else {
-						ui.Text(c, "答案："+answer).FillWidth().SingleLine().FontSize(11).TextColor(t.Success)
+						ui.Text("答案："+answer).Style(s.Width(s.Fill), s.SingleLine(true), s.FontSize(11), s.TextColor(s.Palette.Success))
 					}
 					label := "展开完整题目"
 					if full {
 						label = "收起题目"
 					}
-					control(c, fmt.Sprint("sample-", pos), label, nil, ghostButton, func() {
+					control(fmt.Sprint("sample-", pos), label, nil, ghostButton, func() {
 						if full {
 							p.expanded = 0
 						} else {
 							p.expanded = pos + 1
 						}
-					}).AlignSelf(ui.Start)
+					}).Style(s.AlignSelf(s.Start))
 				})
 			}
 		})

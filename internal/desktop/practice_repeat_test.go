@@ -119,6 +119,7 @@ func TestRepeatToggleUIAndWrongReview(t *testing.T) {
 	a.navigate(1)
 	a.choose(0)
 	a.submit()
+	a.refreshView()
 	tt.Frame()
 	click(t, tt, "查看解析")
 	if !tt.HasText("回答错误") {

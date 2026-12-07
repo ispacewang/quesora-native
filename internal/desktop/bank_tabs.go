@@ -5,6 +5,7 @@ package desktop
 import (
 	"fmt"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -38,22 +39,24 @@ func (a *app) resetBankSelection() {
 }
 
 // bankDeleteButton gives the destructive target its own hover surface within the tab.
-func bankDeleteButton(c *ui.Context, key, label string, ink ui.Color, disabled bool, action func()) {
-	button := control(c, key, "", closeIcon, ghostButton, action).
-		Label(label).Tooltip(label).Size(28, 28).Padding(7).TextColor(ink).Disabled(disabled)
-	if !disabled && button.Hovered() {
-		button.Background(ui.Hex("#a44740")).TextColor(ui.Hex("#fff6f3"))
+func bankDeleteButton(key, label string, ink s.Color, disabled bool, action func()) {
+	button := control(key, "", closeIcon, ghostButton, action).
+		Label(label).Tooltip(label).Style(s.Width(28), s.Height(28)).Style(s.Padding(7), s.TextColor(ink)).Disabled(disabled)
+	if !disabled {
+		button.Style(s.Hover(s.Background(s.Hex("#a44740")), s.TextColor(s.Hex("#fff6f3"))))
 	}
 }
 
-func (a *app) bankBar(c *ui.Context) {
-	t := c.Theme()
+func (a *app) bankBar() {
 	names := a.bankNames()
-	bar := ui.Row(c.Key("bank")).Label("题库标签栏").FillWidth().Height(54).Shrink(0).Padding(10, 20).Gap(8).AlignItems(ui.Center).BorderWidth(0, 0, 1, 0).BorderColor(t.Border.Alpha(.5))
-	position := ui.Local(bar, "bank-scroll", func() ui.ScrollState { return ui.ScrollState{} })
+	bar := ui.Row().Key("bank").Label("题库标签栏").Style(s.Width(s.Fill), s.Height(54), s.NoShrink(true), s.Padding(10, 20), s.Gap(8), s.Align(s.Center), s.BorderColor(s.Palette.Border.Alpha(.5)), s.BorderWidth(0, 0, 1, 0))
+	if a.bankScroll == nil {
+		a.bankScroll = ui.NewScrollState()
+	}
+	position := a.bankScroll
 	// Handle the wheel only in this strip; do not scroll the question beneath it.
-	bar.HandleInput(func(ev ui.InputEvent) bool {
-		if ev.Kind != ui.InputScroll || ev.Mods&ui.Ctrl != 0 || position.MaxX <= 0 {
+	bar.OnScroll(func(ev ui.ScrollEvent) bool {
+		if ev.Mods&ui.Ctrl != 0 || position.MaxX() <= 0 {
 			return false
 		}
 		delta := ev.DX
@@ -63,58 +66,54 @@ func (a *app) bankBar(c *ui.Context) {
 		if delta == 0 {
 			return false
 		}
-		position.X = max(0, min(position.X+delta, position.MaxX))
+		position.ScrollTo(max(0, min(position.X()+delta, position.MaxX())), 0)
 		return true
 	})
 	bar.Children(func() {
 		if wrong := a.wrongPracticeCount(); wrong > 0 || a.onlyWrong {
-			ink, fill, border := ui.Hex("#8d3d32"), t.Danger.Alpha(.09), t.Danger.Alpha(.32)
+			ink, fill, border := s.Hex("#8d3d32"), s.Palette.Danger.Alpha(.09), s.Palette.Danger.Alpha(.32)
 			if a.dark {
-				ink = ui.Hex("#f0a89c")
+				ink = s.Hex("#f0a89c")
 			}
 			if a.onlyWrong {
-				fill, ink, border = ui.Hex("#9d463c"), ui.Hex("#fff6f3"), t.Danger
+				fill, ink, border = s.Hex("#9d463c"), s.Hex("#fff6f3"), s.Palette.Danger
 			}
-			ui.Row(c.Key("wrong-library-tab")).Height(30).Shrink(0).AlignItems(ui.Center).
-				Radius(cornerRadius(c, 30)).Clip().Background(fill).Border(1, border).Children(func() {
-				button := control(c, "wrong-library", fmt.Sprintf("错题库 %d", wrong), historyIcon, ghostButton, a.toggleWrongPractice).
-					Label("选择错题库").Tooltip("集中重答所有题库中最近答错的题").Height(28).
-					Radius(0).Padding(0, 4, 0, 10).TextColor(ink).Background(ui.Transparent)
-				if button.Hovered() {
-					button.Background(ink.Alpha(.10))
-				}
-				bankDeleteButton(c, "delete-wrong-library", "删除错题库", ink, wrong == 0 || a.wrongClearBusy,
+			ui.Row().Key("wrong-library-tab").Style(s.Height(30), s.NoShrink(true), s.Align(s.Center), s.Radius(cornerRadius(30)), s.Overflow(s.Clip), s.Background(fill), s.BorderWidth(1), s.BorderColor(border)).Children(func() {
+				button := control("wrong-library", fmt.Sprintf("错题库 %d", wrong), historyIcon, ghostButton, a.toggleWrongPractice).
+					Label("选择错题库").Tooltip("集中重答所有题库中最近答错的题").Style(s.Height(28), s.Radius(0), s.Padding(0, 4, 0, 10), s.TextColor(ink), s.Background(s.Transparent))
+				button.Style(s.Hover(s.Background(ink.Alpha(.10))))
+				bankDeleteButton("delete-wrong-library", "删除错题库", ink, wrong == 0 || a.wrongClearBusy,
 					func() { a.openWrongClear("") })
 			})
 		}
-		scroller := ui.ScrollHorizontal(c.Key("bank-tabs")).Label("题库标签滚动区域").TrackScroll(position).Grow(1).MinWidth(0).Height(32).Gap(8).AlignItems(ui.Center)
-		revealed := ui.Local(scroller, "revealed-bank", func() string { return "" })
+		scroller := ui.ScrollView().Style(s.Direction(s.Horizontal), s.Overflow(s.ScrollX), s.Grow(1), s.MinWidth(0), s.Height(32), s.Gap(8), s.Align(s.Center)).Key("bank-tabs").Label("题库标签滚动区域").TrackScroll(position)
+		revealed := &a.bankRevealed
 		if a.bank == "" || a.onlyWrong {
 			*revealed = ""
 		}
 		scroller.Children(func() {
 			for _, name := range names {
 				selected := !a.onlyWrong && a.bank == name
-				tab := ui.Row(c.Key("tab-"+name)).Label("题库标签："+name).Height(30).Shrink(0).Radius(cornerRadius(c, 30)).Clip().Border(1, ui.Transparent).Background(t.Surface.Alpha(.5)).AlignItems(ui.Center)
+				tab := ui.Row().Key("tab-"+name).Label("题库标签："+name).Style(s.Height(30), s.NoShrink(true), s.Radius(cornerRadius(30)), s.Overflow(s.Clip), s.BorderWidth(1), s.BorderColor(s.Transparent), s.Background(s.Palette.Surface.Alpha(.5)), s.Align(s.Center))
 				if selected {
-					tab.BorderColor(t.Accent).Background(t.Accent.Alpha(.15))
+					tab.Style(s.BorderColor(s.Palette.Accent)).Style(s.Background(s.Palette.Accent.Alpha(.15)))
 					if *revealed != name {
-						tab.ScrollIntoView()
+						tab.ScrollIntoView(ui.ScrollIntoViewOptions{})
 						*revealed = name
 					}
 				}
 				tab.Children(func() {
-					button := ui.ButtonBase(c.Key("select-"+name)).Label("选择题库："+name).Tooltip(name).Height(28).Padding(0, 0, 0, 12).TextColor(t.TextMuted).OnClick(func() { a.selectBank(name) })
+					button := ui.ButtonBase().Key("select-"+name).Label("选择题库："+name).Tooltip(name).Style(s.Height(28), s.Padding(0, 0, 0, 12), s.TextColor(s.Palette.TextMuted)).OnClick(afterViewChange(func() { a.selectBank(name) }))
 					if selected {
-						button.TextColor(t.Accent)
+						button.Style(s.TextColor(s.Palette.Accent))
 					}
 					button.Children(func() {
-						ui.Row(c).AlignItems(ui.Center).Gap(6).Children(func() {
-							ui.Icon(c, bookIcon).Size(14, 14).Shrink(0)
-							ui.Text(c, name).FontSize(12).FontWeight(500).MaxWidth(136).SingleLine()
+						ui.Row().Style(s.Align(s.Center), s.Gap(6)).Children(func() {
+							ui.Icon(bookIcon).Style(s.Width(14), s.Height(14)).Style(s.NoShrink(true))
+							ui.Text(name).Style(s.FontSize(12), s.FontWeight(500), s.MaxWidth(136), s.SingleLine(true))
 						})
 					})
-					bankDeleteButton(c, "delete-"+name, "删除题库："+name, t.TextMuted, a.importBusy || a.store == nil, func() {
+					bankDeleteButton("delete-"+name, "删除题库："+name, s.Palette.TextMuted, a.importBusy || a.store == nil, func() {
 						a.deleteName = name
 						a.deleteOpen = true
 					})
@@ -122,17 +121,17 @@ func (a *app) bankBar(c *ui.Context) {
 			}
 		})
 		if len(names) > 3 {
-			control(c, "all-banks", fmt.Sprintf("全部 %d ▾", len(names)), nil, outlineButton, nil).Label("全部题库").Height(30).Shrink(0).Tooltip("查看并切换全部题库").Menu(func(menu *ui.Menu) {
+			control("all-banks", fmt.Sprintf("全部 %d ▾", len(names)), nil, outlineButton, nil).Label("全部题库").Style(s.Height(30), s.NoShrink(true)).Tooltip("查看并切换全部题库").Menu(func(menu *ui.Menu) {
 				for _, name := range names {
-					if menu.Item(name).Checked(!a.onlyWrong && a.bank == name).Chosen() {
+					menu.Item(name).Checked(!a.onlyWrong && a.bank == name).OnClick(afterViewChange(func() {
 						*revealed = ""
 						if a.onlyWrong || a.bank != name {
 							a.selectBank(name)
 						}
-					}
+					}))
 				}
 			})
 		}
-		control(c, "upload-bank", "上传题库", plusIcon, ghostButton, a.openImport).Label("上传题库").Height(30).Shrink(0).Padding(0, 12).Border(1, t.TextMuted.Alpha(.20)).BorderStyle(ui.BorderDashed).Background(t.Surface.Alpha(.30)).Disabled(a.importBusy)
+		control("upload-bank", "上传题库", plusIcon, ghostButton, a.openImport).Label("上传题库").Style(s.Height(30), s.NoShrink(true), s.Padding(0, 12), s.BorderWidth(1), s.BorderColor(s.Palette.TextMuted.Alpha(.20)), s.BorderStyle(s.Dashed), s.Background(s.Palette.Surface.Alpha(.30))).Disabled(a.importBusy)
 	})
 }

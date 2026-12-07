@@ -17,7 +17,7 @@ func TestMacWindowUsesOnlySystemChrome(t *testing.T) {
 	}
 	for _, width := range []int{800, 1450} {
 		a.macToolbar = true
-		tt := ui.NewTester(a.view, width, 500)
+		tt := ui.NewTester(a.view, float32(width), 500)
 		for _, label := range []string{"关闭窗口", "最小化", "最大化", "应用版本", "功能引导", "考试"} {
 			if _, found := tt.Find(label); found {
 				t.Fatalf("duplicate system chrome in macOS content: %s", label)
@@ -27,6 +27,7 @@ func TestMacWindowUsesOnlySystemChrome(t *testing.T) {
 			t.Fatalf("question bank should begin directly below system chrome: %+v", tabs)
 		}
 		a.historyOpen = true
+		a.refreshView()
 		tt.Frame()
 		if panel, ok := tt.Find("我的记录面板"); !ok || panel.Y < 0 || panel.Y+panel.H > 501 {
 			t.Fatalf("history drawer must fit native content bounds: %+v", panel)

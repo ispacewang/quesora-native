@@ -54,6 +54,7 @@ func (a *app) publish(fn func()) {
 	a.dispatch(func() {
 		if !a.closed {
 			fn()
+			a.refreshView()
 		}
 	})
 }

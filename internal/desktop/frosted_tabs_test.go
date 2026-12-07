@@ -5,6 +5,7 @@ import (
 	"math"
 	"testing"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/ispacewang/quesora-native/internal/domain"
@@ -25,7 +26,7 @@ func TestManyBankTabsStayOneRowAndSelectedVisible(t *testing.T) {
 	for _, count := range []int{1, 4, 12, 50} {
 		for _, width := range []int{800, 1450} {
 			a := manyBanksApp(count)
-			tt := ui.NewTester(a.view, width, 800)
+			tt := ui.NewTester(a.view, float32(width), 800)
 			tt.Frame()
 			bar, ok := tt.Find("题库标签栏")
 			if !ok || math.Abs(float64(bar.H-54)) > 1 {
@@ -68,17 +69,17 @@ func TestManyBankTabsStayOneRowAndSelectedVisible(t *testing.T) {
 	}
 }
 func TestFrostedSurfaceActuallyBlursBackdrop(t *testing.T) {
-	tt := ui.NewTester(func(c *ui.Context) {
-		ui.Box(c).Fill().Draw(func(p *ui.Painter, r ui.Rect) {
+	tt := ui.NewTester(func() {
+		ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill)).Draw(func(p *ui.Painter, r ui.Rect) {
 			for x := float32(0); x < r.W; x += 4 {
-				col := ui.RGB(0, 0, 0)
+				col := s.RGB(0, 0, 0)
 				if int(x/4)%2 == 0 {
-					col = ui.RGB(255, 255, 255)
+					col = s.RGB(255, 255, 255)
 				}
 				p.Fill(ui.Rect{X: x, Y: 0, W: 4, H: r.H}, col, 0)
 			}
 		}).Children(func() {
-			ui.Box(c).Absolute().Left(30).Top(25).Size(140, 40).Draw(func(p *ui.Painter, r ui.Rect) { paintFrostedSurface(p, r, ui.Hex("#fafaf9").Alpha(.86)) })
+			ui.Box().Style(s.Position(s.Absolute), s.Left(30), s.Top(25)).Style(s.Width(140), s.Height(40)).Draw(func(p *ui.Painter, r ui.Rect) { paintFrostedSurface(p, r, s.Hex("#fafaf9").Alpha(.86)) })
 		})
 	}, 200, 90)
 	img := tt.Image()

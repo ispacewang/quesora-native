@@ -273,6 +273,9 @@ type savedMistake struct {
 
 func (a *app) openHistory() {
 	a.historyOpen = true
+	if a.historyScroll != nil {
+		a.historyScroll.ScrollTo(0, 0)
+	}
 	a.historyMessage = ""
 	if a.store == nil {
 		return

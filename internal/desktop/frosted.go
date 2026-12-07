@@ -3,6 +3,7 @@
 package desktop
 
 import (
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/shader"
 )
@@ -16,6 +17,6 @@ func Fragment(dst vec4,pos vec2)vec4{
 }
 `)
 
-func paintFrostedSurface(p *ui.Painter, r ui.Rect, tint ui.Color) {
+func paintFrostedSurface(p *ui.Painter, r ui.Rect, tint s.Color) {
 	frostedSurface.Draw(p, r, shader.Options{BackdropBlur: 9, Uniforms: map[string]any{"Tint": tint}})
 }

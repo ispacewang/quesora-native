@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/ispacewang/quesora-native/internal/buildinfo"
@@ -182,13 +183,12 @@ func (a *app) confirmUpdateInstall() {
 	}
 }
 
-func (a *app) updateSection(c *ui.Context) {
-	t := c.Theme()
-	ui.Text(c, "软件更新").FontSize(11).FontWeight(600).TextColor(t.TextMuted)
+func (a *app) updateSection() {
+	ui.Text("软件更新").Style(s.FontSize(11), s.FontWeight(600), s.TextColor(s.Palette.TextMuted))
 	if a.macOS {
-		ui.Text(c, "当前 v"+buildinfo.Version+" · macOS").FillWidth().FontSize(12)
-		ui.Row(c).FillWidth().Gap(8).Wrap().Children(func() {
-			a.updateLinks(c)
+		ui.Text("当前 v"+buildinfo.Version+" · macOS").Style(s.Width(s.Fill), s.FontSize(12))
+		ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Wrap(true)).Children(func() {
+			a.updateLinks()
 		})
 		return
 	}
@@ -196,67 +196,68 @@ func (a *app) updateSection(c *ui.Context) {
 	if strings.Contains(buildinfo.Version, "-") {
 		channel = "预览和正式版本"
 	}
-	ui.Text(c, "当前 v"+buildinfo.Version+" · 检查"+channel).FillWidth().FontSize(12)
+	ui.Text("当前 v"+buildinfo.Version+" · 检查"+channel).Style(s.Width(s.Fill), s.FontSize(12))
 	if !a.updates.installed {
-		ui.Text(c, "当前为便携运行。安装包会创建安装版；保留便携方式请在发布页下载 ZIP 并保留 data 目录。").FillWidth().FontSize(11).LineHeight(1.5).TextColor(t.TextMuted)
+		ui.Text("当前为便携运行。安装包会创建安装版；保留便携方式请在发布页下载 ZIP 并保留 data 目录。").Style(s.Width(s.Fill), s.FontSize(11), s.LineHeight(1.5), s.TextColor(s.Palette.TextMuted))
 	}
-	ui.Row(c).FillWidth().Gap(8).Wrap().Children(func() {
-		control(c, "check-update", "检查更新", historyIcon, outlineButton, a.checkForUpdate).Label("检查更新").Disabled(a.updates.busy || a.updates.installing || a.updates.fetch == nil)
-		a.updateLinks(c)
+	ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Wrap(true)).Children(func() {
+		control("check-update", "检查更新", historyIcon, outlineButton, a.checkForUpdate).Label("检查更新").Disabled(a.updates.busy || a.updates.installing || a.updates.fetch == nil)
+		a.updateLinks()
 		if a.updates.busy {
-			control(c, "cancel-update", "取消", nil, outlineButton, a.cancelUpdate).Label("取消更新操作")
+			control("cancel-update", "取消", nil, outlineButton, a.cancelUpdate).Label("取消更新操作")
 		}
 		if a.updates.candidate != nil && !a.updates.busy {
 			if a.updates.downloaded == nil {
-				control(c, "download-update", "下载安装包", downloadIcon, primaryButton, a.downloadAvailableUpdate).Label("下载安装包").Disabled(a.updates.download == nil || a.updates.installing)
+				control("download-update", "下载安装包", downloadIcon, primaryButton, a.downloadAvailableUpdate).Label("下载安装包").Disabled(a.updates.download == nil || a.updates.installing)
 			} else {
-				control(c, "install-update", "安装更新…", downloadIcon, primaryButton, a.requestUpdateInstall).Label("安装更新").Disabled(!a.canInstallUpdate())
+				control("install-update", "安装更新…", downloadIcon, primaryButton, a.requestUpdateInstall).Label("安装更新").Disabled(!a.canInstallUpdate())
 			}
 		}
 	})
 	if a.updates.message != "" {
-		color := t.TextMuted
+		color := s.Palette.TextMuted
 		if a.updates.failed {
-			color = t.Danger
+			color = s.Palette.Danger
 		}
 		text := a.updates.message
 		if a.updates.busy && a.updates.total > 0 {
 			text += fmt.Sprintf(" %.1f / %.1f MiB", float64(a.updates.received)/1048576, float64(a.updates.total)/1048576)
 		}
-		ui.Text(c, text).FillWidth().FontSize(12).LineHeight(1.5).TextColor(color).Selectable()
+		ui.Text(text).Style(s.Width(s.Fill), s.FontSize(12), s.LineHeight(1.5), s.TextColor(color)).Selectable()
 	}
 	if a.exam != nil {
-		ui.Text(c, "请先结束或退出当前考试，再安装更新。").FillWidth().FontSize(11).TextColor(t.TextMuted)
+		ui.Text("请先结束或退出当前考试，再安装更新。").Style(s.Width(s.Fill), s.FontSize(11), s.TextColor(s.Palette.TextMuted))
 	}
 }
 
-func (a *app) updateLinks(c *ui.Context) {
-	control(c, "release-notes", "更新公告", nil, outlineButton, func() { a.updates.notesOpen = true }).Label("查看更新公告")
-	services := c.Services()
-	control(c, "update-release-page", "发布页面", nil, ghostButton, func() {
+func (a *app) updateLinks() {
+	c := ui.Current()
+	control("release-notes", "更新公告", nil, outlineButton, func() { a.updates.notesOpen = true }).Label("查看更新公告")
+	services := c
+	control("update-release-page", "发布页面", nil, ghostButton, func() {
 		services.OpenURL("https://github.com/" + updater.Repository + "/releases")
 	}).Label("更新发布页面")
 }
 
 // updateInstallDialog keeps confirmation actions visible while long notices scroll independently.
-func (a *app) updateInstallDialog(c *ui.Context) {
-	_, height := c.Size()
-	nativeModal(c.Key("update-install-confirmation"), &a.updates.confirmOpen, func() {
-		ui.Text(c, "安装软件更新").FontSize(18).FontWeight(600)
-		ui.Scroll(c.Key("update-confirm-body")).FillWidth().MaxHeight(max(100, height-220)).Children(func() {
-			ui.Column(c).FillWidth().Gap(12).Children(func() {
-				ui.Text(c, "将先备份当前题库和记录，再关闭程序并启动安装向导。安装版会沿用原安装位置，完成后可启动新版。").FillWidth().FontSize(13).LineHeight(1.5)
+func (a *app) updateInstallDialog() {
+	_, height := contextDimensions()
+	nativeModal(&a.updates.confirmOpen, false, func() {
+		ui.Text("安装软件更新").Style(s.FontSize(18), s.FontWeight(600))
+		ui.ScrollView().Key("update-confirm-body").Style(s.Width(s.Fill), s.MaxHeight(max(100, height-220))).Children(func() {
+			ui.Column().Style(s.Width(s.Fill), s.Gap(12)).Children(func() {
+				ui.Text("将先备份当前题库和记录，再关闭程序并启动安装向导。安装版会沿用原安装位置，完成后可启动新版。").Style(s.Width(s.Fill), s.FontSize(13), s.LineHeight(1.5))
 				if !a.updates.installed {
-					ui.Text(c, "这是便携副本。安装器不会替换此副本；安装版首次启动后，可从当前数据目录的 backups 文件夹恢复更新前备份。").FillWidth().FontSize(12).LineHeight(1.5).TextColor(c.Theme().TextMuted)
+					ui.Text("这是便携副本。安装器不会替换此副本；安装版首次启动后，可从当前数据目录的 backups 文件夹恢复更新前备份。").Style(s.Width(s.Fill), s.FontSize(12), s.LineHeight(1.5), s.TextColor(s.Palette.TextMuted))
 				}
 				if a.updates.failed || a.updates.installing {
-					ui.Text(c, a.updates.message).FillWidth().FontSize(12).LineHeight(1.5).TextColor(c.Theme().TextMuted)
+					ui.Text(a.updates.message).Style(s.Width(s.Fill), s.FontSize(12), s.LineHeight(1.5), s.TextColor(s.Palette.TextMuted))
 				}
 			})
 		})
-		ui.Row(c).FillWidth().Justify(ui.End).Gap(8).Children(func() {
-			control(c, "cancel-install", "取消", nil, outlineButton, func() { a.updates.confirmOpen = false }).Disabled(a.updates.installing)
-			control(c, "confirm-install", "确认安装", nil, primaryButton, a.confirmUpdateInstall).Label("确认安装更新").Disabled(!a.canInstallUpdate())
+		ui.Row().Style(s.Width(s.Fill), s.Justify(s.End), s.Gap(8)).Children(func() {
+			control("cancel-install", "取消", nil, outlineButton, func() { a.updates.confirmOpen = false }).Disabled(a.updates.installing)
+			control("confirm-install", "确认安装", nil, primaryButton, a.confirmUpdateInstall).Label("确认安装更新").Disabled(!a.canInstallUpdate())
 		})
-	}).Width(480)
+	}, s.Width(480))
 }

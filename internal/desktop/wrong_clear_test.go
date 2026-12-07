@@ -54,12 +54,12 @@ func TestBankDeleteHoverChangesOnlyTheDeleteTarget(t *testing.T) {
 		t.Fatal("bank delete target not available")
 	}
 	x, y := int(target.X+target.W/2), int(target.Y+4)
-	tt.Move(target.X+target.W/2, target.Y+target.H/2)
+	tt.MoveTo(ui.Point{X: target.X + target.W/2, Y: target.Y + target.H/2})
 	r, g, b, _ := tt.Image().At(x, y).RGBA()
 	if r>>8 != 0xa4 || g>>8 != 0x47 || b>>8 != 0x40 {
 		t.Fatalf("delete hover is not the expected red: #%02x%02x%02x", r>>8, g>>8, b>>8)
 	}
-	tt.Move(0, 0)
+	tt.MoveTo(ui.Point{X: 0, Y: 0})
 	r, g, b, _ = tt.Image().At(x, y).RGBA()
 	if r>>8 == 0xa4 && g>>8 == 0x47 && b>>8 == 0x40 {
 		t.Fatal("delete background stayed red after leaving the target")

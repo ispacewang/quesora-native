@@ -6,6 +6,7 @@ import (
 	"sync"
 	"unicode/utf8"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/ispacewang/quesora-native/internal/mathtext"
 )
@@ -49,17 +50,17 @@ func cachedFormula(key formulaKey) formulaIcon {
 	return icon
 }
 
-func mathText(c *ui.Context, text string, size int, ink ui.Color) ui.Element {
-	return mathTextPrefix(c, "", text, size, ink, 300)
+func mathText(text string, size int, ink style.Color) ui.Element {
+	return mathTextPrefix("", text, size, ink, 300)
 }
 
 // Keep answer/option prefixes out of auto-detection. Otherwise an isolated
 // formula stops being recognizable as soon as it has a Chinese label.
-func mathTextPrefix(c *ui.Context, prefix, text string, size int, ink ui.Color, maxWidth float32) ui.Element {
+func mathTextPrefix(prefix, text string, size int, ink style.Color, maxWidth float32) ui.Element {
 	raw := prefix + text
 	parts := mathtext.Split(text)
 	if len(parts) == 0 {
-		return ui.Text(c, raw).FontSize(float32(size)).TextColor(ink)
+		return ui.Text(raw).Style(style.FontSize(float32(size)), style.TextColor(ink))
 	}
 	var spans []ui.Span
 	var icons map[int]*ui.SVG
@@ -118,12 +119,19 @@ func mathTextPrefix(c *ui.Context, prefix, text string, size int, ink ui.Color, 
 		}
 	}
 	if len(icons) == 0 {
-		return ui.Text(c, raw).FontSize(float32(size)).TextColor(ink)
+		return ui.Text(raw).Style(style.FontSize(float32(size)), style.TextColor(ink))
 	}
-	return ui.RichText(c, spans...).Label(raw).FontSize(float32(size)).TextColor(ink).
-		DrawObjects(func(p *ui.Painter, at int, r ui.Rect) {
+	return ui.RichText(func() {
+		at := 0
+		for _, span := range spans {
 			if icon := icons[at]; icon != nil {
-				p.Icon(icon, r, ink)
+				ui.Box().Style(style.Width(span.ObjectWidth), style.Height(span.ObjectHeight+span.ObjectDescent), style.BaselineShift(-span.ObjectDescent)).Draw(func(p *ui.Painter, r ui.Rect) {
+					p.Icon(icon, r, ink)
+				})
+			} else {
+				ui.Text(span.Text)
 			}
-		})
+			at += utf8.RuneCountInString(span.Text)
+		}
+	}).Label(raw).Style(style.FontSize(float32(size)), style.TextColor(ink))
 }

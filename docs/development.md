@@ -52,7 +52,7 @@ questions/practice 通过外键关联；settings 保存版本化偏好和历史�
 
 开发启动使用 go run ./cmd/quesora。
 
-macOS 本地开发可运行 `go tool mygo dev`。macOS CI 在 Apple Silicon runner 上运行测试，并用 MyGo 构建同时包含 arm64 和 x86_64 的预览 DMG。预览使用临时签名，正式分发需要 Developer ID 签名和 Apple 公证。
+在仓库根目录运行 `go tool mygo dev` 会使用 `go.mod` 中固定的 MyGo 工具。应用版本来自 `internal/buildinfo/version.go`，macOS 打包版本来自 `mygo.json`，发版时两者需与 Git 标签一致。CI 在 Apple Silicon runner 上进行原生窗口测试，并构建 arm64 与 x86_64 的 Universal DMG。当前发布包采用临时签名，Apple 公证需要 Developer ID。
 
 在 Windows、CGO_ENABLED=0 下运行 go test ./... 和 go tool mygo vet .；python build-preview.py 会在隔离目录执行完整构建、资源和离屏检查。仅注释批次应保持去注释后的 Go AST 不变，不混入业务改动。
 

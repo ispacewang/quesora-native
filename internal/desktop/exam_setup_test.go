@@ -14,7 +14,7 @@ func TestExamSetupFieldLayout(t *testing.T) {
 			a := newApp()
 			a.dark = dark
 			a.openExamSetup()
-			tt := ui.NewTester(a.view, size[0], size[1])
+			tt := ui.NewTester(a.view, float32(size[0]), float32(size[1]))
 			var fields []ui.Rect
 			for _, kind := range domain.QuestionKinds() {
 				r, ok := tt.Find("考试" + kind + "数量输入框")
@@ -96,6 +96,7 @@ func TestExamSetupEmptyAndLongBank(t *testing.T) {
 	a.questions[0].Bank = "一个用于验证下拉菜单和表单边界的很长很长的中文题库名称"
 	a.bank = a.questions[0].Bank
 	a.openExamSetup()
+	a.refreshView()
 	tt.Frame()
 	click(t, tt, "考试题库")
 	click(t, tt, "选择考试题库：计算机基础")

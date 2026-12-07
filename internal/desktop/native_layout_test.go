@@ -108,6 +108,7 @@ func TestQuickKeyboardDoesNotStealTextInput(t *testing.T) {
 	a.filter = "填空题"
 	a.filters = nil
 	a.navigate(0)
+	a.refreshView()
 	tt.Frame()
 	click(t, tt, "填写答案")
 	tt.Type("1")
@@ -165,12 +166,19 @@ func TestQuickModeShowsResultBeforeAdvancing(t *testing.T) {
 			if r, ok := a.answers["m1"]; !ok || r.Correct != tc.correct {
 				t.Fatal(r, ok)
 			}
-			tt.Advance(599 * time.Millisecond)
+			remaining, scheduled := tt.NextTimer()
+			// The input helper paints one frame before it returns.
+			if !scheduled || remaining < quickFeedbackDuration-20*time.Millisecond || remaining > quickFeedbackDuration {
+				t.Fatalf("unexpected result delay: %v", remaining)
+			}
+			// Advance paints a final frame 16 ms after the requested time.
+			const frameMargin = 32 * time.Millisecond
+			tt.Advance(remaining - frameMargin)
 			bounds, ok := tt.Find(tc.label)
 			if !ok || bounds.Y < 0 || bounds.Y+bounds.H > 980 || a.index != 0 {
 				t.Fatalf("question result does not remain visible before auto advance: %v, index %d", bounds, a.index)
 			}
-			tt.Advance(time.Millisecond)
+			tt.Advance(frameMargin)
 			if a.index != 1 {
 				t.Fatal("quick mode did not advance after feedback")
 			}

@@ -12,21 +12,21 @@ func TestBankWheelBrowsesTabsWithoutMovingQuestion(t *testing.T) {
 		a := manyBanksApp(50)
 		a.bank = a.questions[0].Bank
 		a.navigate(0)
-		tt := ui.NewTester(a.view, width, 800)
+		tt := ui.NewTester(a.view, float32(width), 800)
 		tt.Frame()
 		strip, _ := tt.Find("题库标签栏")
 		area, _ := tt.Find("题库标签滚动区域")
 		upload, _ := tt.Find("上传题库")
 		selected := a.bank
 		// The ordinary vertical wheel must reach the last tab, even over a child button.
-		tt.Wheel(area.X+20, area.Y+12, 0, 100000)
+		tt.Wheel(ui.Point{X: area.X + 20, Y: area.Y + 12}, 0, 100000, false, 0)
 		tt.Frame()
 		last, ok := tt.Find("选择题库：" + a.questions[49].Bank)
 		if !ok || last.W <= 0 || last.X < area.X-1 || last.X+last.W > area.X+area.W+1 {
 			t.Fatalf("%d: vertical wheel did not reveal final bank: %+v", width, last)
 		}
 		// At the end it must not bubble into the vertically scrolling question pane.
-		tt.Wheel(area.X+20, area.Y+12, 0, 100000)
+		tt.Wheel(ui.Point{X: area.X + 20, Y: area.Y + 12}, 0, 100000, false, 0)
 		tt.Advance(200 * time.Millisecond)
 		after, _ := tt.Find("题库标签栏")
 		pinned, _ := tt.Find("上传题库")
@@ -34,14 +34,14 @@ func TestBankWheelBrowsesTabsWithoutMovingQuestion(t *testing.T) {
 			t.Fatalf("wheel moved page, upload or selection: %+v %+v", strip, after)
 		}
 		// The strip's padding also accepts the wheel, without requiring Shift.
-		tt.Wheel(area.X+20, strip.Y+2, 0, -100000)
+		tt.Wheel(ui.Point{X: area.X + 20, Y: strip.Y + 2}, 0, -100000, false, 0)
 		tt.Frame()
 		first, ok := tt.Find("选择题库：" + selected)
 		if !ok || first.W <= 0 || first.X < area.X-1 || first.X+first.W > area.X+area.W+1 {
 			t.Fatalf("%d: reverse wheel did not return to first bank", width)
 		}
 		// Native horizontal wheel / touchpad deltas must keep their direction.
-		tt.Wheel(area.X+20, area.Y+12, 100000, 0)
+		tt.Wheel(ui.Point{X: area.X + 20, Y: area.Y + 12}, 100000, 0, false, 0)
 		tt.Frame()
 		last, ok = tt.Find("选择题库：" + a.questions[49].Bank)
 		if !ok || last.W <= 0 {
@@ -55,7 +55,7 @@ func TestHistoryDrawerAvoidsNativeCaptionArea(t *testing.T) {
 		for _, dark := range []bool{false, true} {
 			a := newApp()
 			a.dark = dark
-			tt := ui.NewTester(a.view, width, 500)
+			tt := ui.NewTester(a.view, float32(width), 500)
 			tt.SetTitleBar(ui.TitleBar{Height: 44, Right: 138})
 			click(t, tt, "我的")
 			panel, ok := tt.Find("我的记录面板")
@@ -102,12 +102,12 @@ func TestChromeVersionAndPracticeModeTooltips(t *testing.T) {
 			if !found {
 				t.Fatal("mode missing", label)
 			}
-			tt.Move(r.X+r.W/2, r.Y+r.H/2)
+			tt.MoveTo(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2})
 			tt.Advance(time.Second)
 			if !tt.HasText(tip) {
 				t.Fatal("mode tooltip missing", label, tt.Texts())
 			}
-			tt.Move(0, 0)
+			tt.MoveTo(ui.Point{X: 0, Y: 0})
 			tt.Frame()
 		}
 	}

@@ -121,5 +121,6 @@ func macToolbarPerform(delegate objc.ID, sel objc.SEL, item objc.ID) {
 		return
 	}
 	cmd, _ := findMacToolbarCommand(delegate, macMessage(item, "itemIdentifier"))
-	macToolbarSessions[delegate].win.Update(cmd.run)
+	session := macToolbarSessions[delegate]
+	session.win.Update(func() { cmd.run(); session.app.refreshView() })
 }

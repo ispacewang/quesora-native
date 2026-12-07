@@ -10,7 +10,7 @@
 //
 // app 的可变字段归 UI 线程所有。磁盘/数据库工作通过 libraryJobs 串行提交；
 // 后台完成后用 publish/Window.Update 回写状态。不得在 app 或 goroutine 中保存
-// ui.Element、构建 Context 或绘制回调的临时部件，跨帧身份使用 ui.Handle。
+// ui.Element、构建 Context 或绘制回调的临时部件，跨帧身份使用 ui.Element。
 // 关闭时先停止窗口更新并排空任务队列，再关闭数据库。
 //
 // # 兼容与数据保护
