@@ -11,7 +11,7 @@ permissions:
 jobs:
   build:
     name: Test and package macOS Universal
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 25
     env:
       CGO_ENABLED: '0'
@@ -29,6 +29,7 @@ jobs:
           go mod download
           go mod verify
           go test -count=1 ./...
+          QUESORA_APPKIT_TEST=1 go test -count=1 -timeout=1m ./internal/desktop -run '^TestAppKitStandardWindowAndToolbar$' -v
           go tool mygo vet .
       - name: Include distribution licenses
         run: |
@@ -48,6 +49,10 @@ jobs:
           executable="$bundle/Contents/MacOS/QuesoraNativePreview"
           lipo "$executable" -verify_arch arm64 x86_64
           codesign --verify --deep --strict "$bundle"
+          test "$(plutil -extract CFBundleIconName raw "$bundle/Contents/Info.plist")" = AppIcon
+          test -s "$bundle/Contents/Resources/Assets.car"
+          test -s "$bundle/Contents/Resources/AppIcon.icns"
+          test ! -e "$bundle/Contents/Resources/Quesora.icon"
           test -f "$bundle/Contents/Resources/licenses/LICENSE"
           test ! -e "$bundle/Contents/Resources/docs"
           "$executable" -snapshot "$RUNNER_TEMP/quesora-macos.png" -scene settings

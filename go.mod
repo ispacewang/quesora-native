@@ -5,6 +5,7 @@ go 1.27.3
 tool github.com/egoist/mygo/cmd/mygo
 
 require (
+	github.com/ebitengine/purego v0.11.2
 	github.com/egoist/mygo v0.10.0
 	github.com/extrame/xls v0.0.1
 	github.com/go-opentype/opentype v0.25.0
@@ -23,7 +24,6 @@ require (
 	github.com/cloudflare/circl v1.6.2 // indirect
 	github.com/dsnet/compress v0.0.2-0.20230904184137-39efe44ab707 // indirect
 	github.com/dustin/go-humanize v1.0.1 // indirect
-	github.com/ebitengine/purego v0.11.2 // indirect
 	github.com/go-text/typesetting v0.3.5 // indirect
 	github.com/google/uuid v1.6.0 // indirect
 	github.com/klauspost/compress v1.18.6 // indirect

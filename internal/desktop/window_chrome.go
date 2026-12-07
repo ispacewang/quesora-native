@@ -1,11 +1,12 @@
 package desktop
 
 import (
-	"github.com/egoist/mygo"
-	"github.com/egoist/mygo/ui"
 	"log"
 	"path/filepath"
 	"time"
+
+	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/ui"
 )
 
 // A macOS worker can finish while the main window is closed. Apply the update
@@ -22,14 +23,19 @@ func (a *app) dispatchMacUpdate(fn func()) {
 func (a *app) openMainWindow() {
 	win := mygo.NewWindow(a.windowOptions())
 	a.win = win
-	iconPNG, err := nativeAssets.ReadFile("resources/app-icon.png")
-	if err == nil {
-		err = win.SetIcon(iconPNG)
-	}
-	if err != nil {
-		log.Print("设置窗口图标失败：", err)
+	var disposeToolbar func()
+	if a.macOS {
+		disposeToolbar = attachMacToolbar(a, win)
+		a.macToolbar = disposeToolbar != nil
 	}
 	if !a.macOS {
+		iconPNG, err := nativeAssets.ReadFile("resources/app-icon.png")
+		if err == nil {
+			err = win.SetIcon(iconPNG)
+		}
+		if err != nil {
+			log.Print("设置窗口图标失败：", err)
+		}
 		a.dispatch = win.Update
 	}
 	a.configureShare(win)
@@ -52,6 +58,10 @@ func (a *app) openMainWindow() {
 
 	win.OnClosed(func() {
 		if a.macOS {
+			if disposeToolbar != nil {
+				disposeToolbar()
+			}
+			a.macToolbar = false
 			a.win = nil
 			a.stopQuickAdvance()
 			a.persistWindowSession()
@@ -98,12 +108,26 @@ func (a *app) windowOptions() mygo.WindowOptions {
 		Content: ui.View(a.view),
 	}
 	if a.macOS {
-		opts.Title = "Quesora"
-		opts.TitleBarStyle = mygo.TitleBarHiddenInset
-		opts.TrafficLightPosition = &mygo.Point{X: 14, Y: 15}
+		opts.Title = "题库练习"
+		opts.TitleBarStyle = mygo.TitleBarDefault
+		opts.TitleBarHeight = 0
 		opts.Vibrancy = mygo.VibrancyWindow
 	}
 	return opts
+}
+
+func (a *app) contentTitleHeight() float32 {
+	if a.macOS {
+		return 0
+	}
+	return titleHeight
+}
+
+func (a *app) contentToolbarHeight() float32 {
+	if a.macToolbar {
+		return 0
+	}
+	return toolbarHeight
 }
 
 func (a *app) appModalOpen() bool {
@@ -112,6 +136,21 @@ func (a *app) appModalOpen() bool {
 		a.restoreOpen || a.restoreBusy || a.updates.confirmOpen || a.updates.installing ||
 		a.importOpen || a.deleteOpen || a.wrongClearOpen || a.wrongClearBusy || a.helpOpen ||
 		a.resetPracticeOpen || a.finishOpen || a.examDiscarding
+}
+
+type macCommand struct {
+	id, label, symbol string
+	allowed           func() bool
+	run               func()
+}
+
+// The system toolbar and the menu bar use the same actions and availability.
+func (a *app) macStudyCommands() []macCommand {
+	return []macCommand{
+		{"browse", "选题练习", "list.bullet.rectangle", func() bool { return a.exam == nil && a.bank != "" && !a.onlyWrong }, a.openStudy},
+		{"exam", "开始考试", "square.and.pencil", func() bool { return a.exam == nil && !a.ai.Busy && !a.ai.Saving }, a.openExamSetup},
+		{"history", "学习记录", "clock.arrow.circlepath", func() bool { return true }, a.openHistory},
+	}
 }
 
 func (a *app) configureMacMenu() {
@@ -126,6 +165,10 @@ func (a *app) configureMacMenu() {
 			}
 			a.win.Update(action)
 		}
+	}
+	var studyMenu []*mygo.MenuItem
+	for _, cmd := range a.macStudyCommands() {
+		studyMenu = append(studyMenu, &mygo.MenuItem{Label: cmd.label + "…", Click: whenAvailable(cmd.run, cmd.allowed)})
 	}
 	mygo.App.SetMenu(mygo.NewMenu([]*mygo.MenuItem{
 		{Role: mygo.RoleAppMenu, Submenu: []*mygo.MenuItem{
@@ -145,7 +188,11 @@ func (a *app) configureMacMenu() {
 			mygo.Separator(), {Role: mygo.RoleClose},
 		}},
 		{Role: mygo.RoleEditMenu},
+		{Label: "学习", Submenu: studyMenu},
 		{Label: "显示", Submenu: []*mygo.MenuItem{{Role: mygo.RoleToggleFullScreen}}},
 		{Role: mygo.RoleWindowMenu},
+		{Label: "帮助", Submenu: []*mygo.MenuItem{
+			{Label: "功能引导", Click: whenAvailable(func() { a.helpOpen = true }, func() bool { return true })},
+		}},
 	}))
 }

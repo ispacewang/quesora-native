@@ -396,8 +396,8 @@ func (a *app) historyView(c *ui.Context) {
 	t := c.Theme()
 	_, h := c.Size()
 	ui.DialogBase(c.Key("history-drawer"), &a.historyOpen, func(back, panel ui.Element) {
-		back.Top(titleHeight).Background(ui.RGBA(0, 0, 0, .1))
-		panel.Label("我的记录面板").Absolute().Top(0).Right(0).Width(380).Height(max(0, h-titleHeight)).Padding(0).Radius(cornerRadius(c, 120), 0, 0, cornerRadius(c, 120)).Clip().Background(t.Background).BorderWidth(0, 0, 0, 1).BorderColor(t.Border).Shadow(-6, 0, 20, 0, ui.RGBA(0, 0, 0, .1)).Children(func() {
+		back.Top(a.contentTitleHeight()).Background(ui.RGBA(0, 0, 0, .1))
+		panel.Label("我的记录面板").Absolute().Top(0).Right(0).Width(380).Height(max(0, h-a.contentTitleHeight())).Padding(0).Radius(cornerRadius(c, 120), 0, 0, cornerRadius(c, 120)).Clip().Background(t.Background).BorderWidth(0, 0, 0, 1).BorderColor(t.Border).Shadow(-6, 0, 20, 0, ui.RGBA(0, 0, 0, .1)).Children(func() {
 			ui.Row(c).FillWidth().Padding(16, 20).Gap(8).AlignItems(ui.Center).BorderWidth(0, 0, 1, 0).BorderColor(t.Border.Alpha(.5)).Children(func() {
 				ui.Icon(c, historyIcon).Size(14, 14).TextColor(t.Accent)
 				ui.Text(c, "我的记录").FontSize(14).FontWeight(600)
