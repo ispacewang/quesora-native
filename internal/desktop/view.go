@@ -14,13 +14,17 @@ const practiceFooterHeight float32 = 48
 
 // view 在一次原生构建内组装页面和对话框；快捷键只有在对应练习作用域可用时才注册。
 func (a *app) view(c *ui.Context) {
-	practiceBlocked := a.studyOpen || a.retryOpen || a.updates.notesOpen || a.share.open || a.ai.Open || a.exam != nil || a.examSetupOpen || a.examResumeOpen || a.examExitOpen || a.historyOpen || a.settingsOpen ||
-		a.restoreOpen || a.restoreBusy || a.updates.confirmOpen || a.updates.installing ||
-		a.importOpen || a.deleteOpen || a.wrongClearOpen || a.wrongClearBusy || a.helpOpen || a.resetPracticeOpen || a.finishOpen
+	practiceBlocked := a.exam != nil || a.appModalOpen()
 	a.updateQuickAdvance(c, practiceBlocked)
 	theme := previewTheme(a.dark)
+	if a.macOS {
+		theme.Font = "system-ui, PingFang SC, Noto Sans SC"
+	}
 	if a.rounded {
 		theme.Radius = scaledCornerRadius(true, 40)
+		if a.macOS {
+			theme.Radius = 10
+		}
 	}
 	c.SetTheme(theme)
 	t := c.Theme()
@@ -114,7 +118,17 @@ func (a *app) titlebar(c *ui.Context) {
 	bar := c.TitleBar()
 	t := c.Theme()
 	bg := chromeBackground(c)
-	ui.Row(c.Key("title")).FillWidth().Height(44).Shrink(0).Background(bg).BorderWidth(0, 0, 1, 0).BorderColor(t.Border).AlignItems(ui.Center).DragWindow().Children(func() {
+	ui.Row(c.Key("title")).FillWidth().Height(titleHeight).Shrink(0).Background(bg).BorderWidth(0, 0, 1, 0).BorderColor(t.Border).AlignItems(ui.Center).DragWindow().Children(func() {
+		if a.macOS {
+			// AppKit supplies the traffic lights. Symmetric padding keeps the title
+			// centered and reserves the control area even at the minimum width.
+			inset := max(bar.Left, bar.Right) + 12
+			ui.Row(c).FillWidth().Padding(0, inset).Justify(ui.Center).AlignItems(ui.Center).Gap(8).Children(func() {
+				ui.Text(c, "Quesora").FontSize(14).FontWeight(600)
+				ui.Text(c, "v"+buildinfo.Version).Label("应用版本").FontSize(11).TextColor(t.TextMuted).SingleLine()
+			})
+			return
+		}
 		ui.Row(c).Padding(0, 0, 0, 12).Gap(10).AlignItems(ui.Center).Children(func() {
 			ui.Image(c, appIcon).Size(20, 20)
 			ui.Text(c, "Quesora").FontSize(14).FontWeight(600)
@@ -122,7 +136,7 @@ func (a *app) titlebar(c *ui.Context) {
 		})
 		ui.Spacer(c)
 		if bar.Right > 0 {
-			ui.Box(c).Width(bar.Right).Height(44).Shrink(0)
+			ui.Box(c).Width(bar.Right).Height(titleHeight).Shrink(0)
 			return
 		}
 		for _, v := range []struct {

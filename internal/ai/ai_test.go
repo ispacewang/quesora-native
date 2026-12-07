@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -90,14 +91,21 @@ func TestAIOutputRejectsBadAnswersAndDoesNotGuessGrades(t *testing.T) {
 		t.Fatal(g, e)
 	}
 }
-func TestAIKeysEncryptedAndConfigReloadable(t *testing.T) {
+func TestAIConfigRequiresPlatformProtection(t *testing.T) {
 	p := filepath.Join(t.TempDir(), "ai-settings.bin")
 	cfg := DefaultConfig()
 	v := cfg.Profiles["deepseek"]
 	v.Key = "a-private-test-key"
 	cfg.Profiles["deepseek"] = v
-	if e := SaveConfig(p, cfg); e != nil {
-		t.Fatal(e)
+	err := SaveConfig(p, cfg)
+	if runtime.GOOS != "windows" {
+		if _, statErr := os.Stat(p); err == nil || !os.IsNotExist(statErr) {
+			t.Fatalf("unavailable credential protection must refuse to save: %v, %v", err, statErr)
+		}
+		return
+	}
+	if err != nil {
+		t.Fatal(err)
 	}
 	data, e := os.ReadFile(p)
 	if e != nil || strings.Contains(string(data), v.Key) {

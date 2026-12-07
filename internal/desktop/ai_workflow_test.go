@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"path/filepath"
+	"runtime"
 	"testing"
 	"time"
 
@@ -190,6 +191,9 @@ func TestAIFeaturesDefaultOffAndNoTrafficWhileDisabled(t *testing.T) {
 	}
 }
 func TestAIBetaTogglePersistsAndCancelsPendingRequest(t *testing.T) {
+	if runtime.GOOS != "windows" {
+		t.Skip("requires Windows credential protection")
+	}
 	a := newApp()
 	a.ai.Path = filepath.Join(t.TempDir(), "ai-settings.bin")
 	updates := make(chan func(), 16)
@@ -253,6 +257,9 @@ func TestAINavigatingCancelsPendingAnswer(t *testing.T) {
 }
 
 func TestAIDisableFromAssistantPersistsAndHidesEntrypoints(t *testing.T) {
+	if runtime.GOOS != "windows" {
+		t.Skip("requires Windows credential protection")
+	}
 	a := newApp()
 	a.ai.Config.Enabled = true
 	a.ai.Config.AutoJudge = true

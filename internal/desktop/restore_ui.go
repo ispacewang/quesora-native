@@ -85,7 +85,7 @@ func (a *app) acceptRestoredState(next *restorableState) {
 	a.questions, a.answers, a.starred = next.Questions, next.Answers, next.Starred
 	a.repeatPractice = next.RepeatPractice
 	a.shuffle = true
-	a.appearance, a.rounded = "system", false
+	a.appearance, a.rounded = "system", defaultRounded
 	a.dark, a.random, a.quick, a.quickPauseWrong = false, false, false, false
 	a.filter, a.filters = "全部", nil
 	a.importantOnly, a.onlyWrong = false, false

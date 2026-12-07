@@ -61,6 +61,10 @@ func TestCornerRadiiScaleAndCap(t *testing.T) {
 }
 func TestRoundedQuestionCornersDoNotReflow(t *testing.T) {
 	a := newApp()
+	if !a.rounded {
+		t.Fatal("new profiles should use rounded corners")
+	}
+	a.setRounded(false)
 	tt := ui.NewTester(a.view, 1450, 800)
 	before, ok := tt.Find("A. −1")
 	if !ok {
@@ -97,7 +101,7 @@ func TestRoundedQuestionCornersDoNotReflow(t *testing.T) {
 	click(t, tt, "切换错题面板")
 	click(t, tt, "切换错题面板")
 }
-func TestOldPreferencesDefaultToSquareCorners(t *testing.T) {
+func TestMissingCornerPreferenceDefaultsToRounded(t *testing.T) {
 	s := populatedStore(t, filepath.Join(t.TempDir(), "questions.db"))
 	defer s.Close()
 	_, e := fixtureDB(t, s).Exec("INSERT INTO settings(key,value) VALUES('learning-preferences',?)", `{"Version":2,"Appearance":"light"}`)
@@ -107,9 +111,13 @@ func TestOldPreferencesDefaultToSquareCorners(t *testing.T) {
 	a := newApp()
 	a.store = s
 	a.questions, _ = s.LoadQuestions()
-	a.rounded = true
-	if e = a.restorePreferences(); e != nil || a.rounded {
-		t.Fatal("old preferences should remain square", e)
+	a.rounded = false
+	if e = a.restorePreferences(); e != nil || !a.rounded {
+		t.Fatal("profiles without a saved choice should use rounded corners", e)
+	}
+	straight, err := decodeLearningPreferences(`{"Version":2,"Appearance":"light","Rounded":false}`)
+	if err != nil || straight.Rounded {
+		t.Fatal("saved square preference was overwritten", err)
 	}
 	next := &restorableState{Preferences: &learningPreferences{Version: 2, Appearance: "system", Rounded: true}}
 	a.acceptRestoredState(next)

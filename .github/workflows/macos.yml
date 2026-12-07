@@ -1,0 +1,61 @@
+name: macOS Preview
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Test and package macOS Universal
+    runs-on: macos-15
+    timeout-minutes: 25
+    env:
+      CGO_ENABLED: '0'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+      - name: Audit and test
+        run: |
+          python3 qa/audit_repository.py
+          go mod download
+          go mod verify
+          go test -count=1 ./...
+          go tool mygo vet .
+      - name: Include distribution licenses
+        run: |
+          mkdir -p resources/licenses
+          cp LICENSE NOTICE resources/licenses/
+          python3 - <<'PY'
+          import os
+          import runpy
+          from pathlib import Path
+          files = runpy.run_path("build-preview.py")
+          files["module_licenses"](Path.cwd(), Path("resources/licenses"), os.environ.copy())
+          PY
+      - name: Build and verify Universal preview
+        run: |
+          go tool mygo build -platform darwin/universal -o build/macos -sign -
+          bundle=build/macos/darwin-universal/QuesoraNativePreview.app
+          executable="$bundle/Contents/MacOS/QuesoraNativePreview"
+          lipo "$executable" -verify_arch arm64 x86_64
+          codesign --verify --deep --strict "$bundle"
+          test -f "$bundle/Contents/Resources/licenses/LICENSE"
+          test ! -e "$bundle/Contents/Resources/docs"
+          "$executable" -snapshot "$RUNNER_TEMP/quesora-macos.png" -scene settings
+          test -s "$RUNNER_TEMP/quesora-macos.png"
+          hdiutil verify build/macos/darwin-universal/*.dmg
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: macos-universal-preview
+          path: build/macos/darwin-universal/*.dmg
+          if-no-files-found: error
+          retention-days: 14

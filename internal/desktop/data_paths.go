@@ -7,6 +7,7 @@ import (
 	"github.com/ispacewang/quesora-native/internal/storage"
 	"os"
 	"path/filepath"
+	"runtime"
 )
 
 const installedMarker = ".quesora-native-installed"
@@ -37,6 +38,13 @@ func resolveDataLocation(exe, cwd, localData string) (dataLocation, error) {
 }
 
 func defaultDataLocation() (dataLocation, error) {
+	if runtime.GOOS == "darwin" {
+		config, err := os.UserConfigDir()
+		if err != nil {
+			return dataLocation{}, err
+		}
+		return macDataLocation(config)
+	}
 	exe, err := os.Executable()
 	if err != nil {
 		return dataLocation{}, err
@@ -47,6 +55,14 @@ func defaultDataLocation() (dataLocation, error) {
 		local, _ = os.UserConfigDir()
 	}
 	return resolveDataLocation(exe, cwd, local)
+}
+
+// An app run from Applications or a mounted DMG must never write inside the bundle.
+func macDataLocation(config string) (dataLocation, error) {
+	if !filepath.IsAbs(config) {
+		return dataLocation{}, fmt.Errorf("无法确定 macOS 用户数据目录，请使用 -data-dir 指定可写目录")
+	}
+	return dataLocation{Dir: filepath.Join(config, "QuesoraNative", "data")}, nil
 }
 
 // prepareInstalledData 仅在目标库不存在时创建旧库的一致性快照；源文件保留，已有目标绝不覆盖。

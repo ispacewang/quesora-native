@@ -185,6 +185,13 @@ func (a *app) confirmUpdateInstall() {
 func (a *app) updateSection(c *ui.Context) {
 	t := c.Theme()
 	ui.Text(c, "软件更新").FontSize(11).FontWeight(600).TextColor(t.TextMuted)
+	if a.macOS {
+		ui.Text(c, "当前 v"+buildinfo.Version+" · macOS").FillWidth().FontSize(12)
+		ui.Row(c).FillWidth().Gap(8).Wrap().Children(func() {
+			a.updateLinks(c)
+		})
+		return
+	}
 	channel := "正式版本"
 	if strings.Contains(buildinfo.Version, "-") {
 		channel = "预览和正式版本"
@@ -195,9 +202,7 @@ func (a *app) updateSection(c *ui.Context) {
 	}
 	ui.Row(c).FillWidth().Gap(8).Wrap().Children(func() {
 		control(c, "check-update", "检查更新", historyIcon, outlineButton, a.checkForUpdate).Label("检查更新").Disabled(a.updates.busy || a.updates.installing || a.updates.fetch == nil)
-		control(c, "release-notes", "更新公告", nil, outlineButton, func() { a.updates.notesOpen = true }).Label("查看更新公告")
-		services := c.Services()
-		control(c, "update-release-page", "发布页面", nil, ghostButton, func() { services.OpenURL("https://github.com/" + updater.Repository + "/releases") }).Label("更新发布页面")
+		a.updateLinks(c)
 		if a.updates.busy {
 			control(c, "cancel-update", "取消", nil, outlineButton, a.cancelUpdate).Label("取消更新操作")
 		}
@@ -223,6 +228,14 @@ func (a *app) updateSection(c *ui.Context) {
 	if a.exam != nil {
 		ui.Text(c, "请先结束或退出当前考试，再安装更新。").FillWidth().FontSize(11).TextColor(t.TextMuted)
 	}
+}
+
+func (a *app) updateLinks(c *ui.Context) {
+	control(c, "release-notes", "更新公告", nil, outlineButton, func() { a.updates.notesOpen = true }).Label("查看更新公告")
+	services := c.Services()
+	control(c, "update-release-page", "发布页面", nil, ghostButton, func() {
+		services.OpenURL("https://github.com/" + updater.Repository + "/releases")
+	}).Label("更新发布页面")
 }
 
 // updateInstallDialog keeps confirmation actions visible while long notices scroll independently.

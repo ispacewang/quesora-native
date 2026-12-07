@@ -52,6 +52,8 @@ questions/practice 通过外键关联；settings 保存版本化偏好和历史�
 
 开发启动使用 go run ./cmd/quesora。
 
+macOS 本地开发可运行 `go tool mygo dev`。macOS CI 在 Apple Silicon runner 上运行测试，并用 MyGo 构建同时包含 arm64 和 x86_64 的预览 DMG。预览使用临时签名，正式分发需要 Developer ID 签名和 Apple 公证。
+
 在 Windows、CGO_ENABLED=0 下运行 go test ./... 和 go tool mygo vet .；python build-preview.py 会在隔离目录执行完整构建、资源和离屏检查。仅注释批次应保持去注释后的 Go AST 不变，不混入业务改动。
 
 UI 回归使用 ui.NewTester 覆盖焦点、按键、重复帧和最小窗口；截图用于查看布局。实际窗口、Mica、输入法和真实题库验收由用户执行，不能用离屏通过替代。

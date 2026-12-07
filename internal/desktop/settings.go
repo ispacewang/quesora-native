@@ -96,6 +96,10 @@ func settingRow(c *ui.Context, label, description string, active bool, toggle fu
 // aiFeatureSettings puts the global switch ahead of the scrollable learning options.
 func (a *app) aiFeatureSettings(c *ui.Context) {
 	t := c.Theme()
+	if a.macOS {
+		ui.Text(c, "AI 功能将在接入 macOS 钥匙串后开放。").FontSize(12).TextColor(t.TextMuted)
+		return
+	}
 	ui.Column(c.Key("ai-feature")).FillWidth().Gap(6).Children(func() {
 		ui.Row(c).FillWidth().Gap(8).Wrap().AlignItems(ui.Center).Children(func() {
 			ui.Text(c, "AI 功能（Beta）").FontSize(13).FontWeight(500)
