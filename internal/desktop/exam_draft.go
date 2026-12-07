@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/ispacewang/quesora-native/internal/domain"
@@ -135,28 +136,29 @@ func (a *app) discardExam(e *examSession) {
 	}
 }
 
-func (a *app) examResumeDialog(c *ui.Context) {
+func (a *app) examResumeDialog() {
+	c := ui.Current()
 	if a.pendingExam == nil {
 		return
 	}
 	e := a.pendingExam
-	nativeModal(c.Key("exam-resume"), &a.examResumeOpen, func() {
+	nativeModal(&a.examResumeOpen, false, func() {
 		title, action := "继续上次考试？", "继续考试"
 		message := fmt.Sprintf("「%s」已作答 %d / %d 题。截止时间为 %s，关闭程序期间仍计时。", e.Bank, e.completed(), len(e.Questions), e.Deadline.Local().Format("01-02 15:04"))
 		if e.Submitted || !time.Now().Before(e.Deadline) {
 			title, action = "查看上次考试结果", "查看结果"
 			message = fmt.Sprintf("「%s」的作答已保留。考试已结束，可查看结果并保存成绩。", e.Bank)
 		} else {
-			c.After(time.Second)
+			ui.OnCleanup(c.After(time.Second, a.refreshView))
 		}
-		ui.Text(c, title).FontSize(18).FontWeight(600)
-		ui.Text(c, message).FillWidth().FontSize(14).LineHeight(1.55).TextColor(c.Theme().TextMuted)
-		ui.Row(c).FillWidth().Justify(ui.End).Gap(8).Children(func() {
-			control(c, "later", "稍后", nil, ghostButton, func() { a.examResumeOpen = false }).Disabled(a.examDiscarding)
-			control(c, "discard", "放弃考试", nil, outlineButton, func() {
+		ui.Text(title).Style(s.FontSize(18), s.FontWeight(600))
+		ui.Text(message).Style(s.Width(s.Fill), s.FontSize(14), s.LineHeight(1.55), s.TextColor(s.Palette.TextMuted))
+		ui.Row().Style(s.Width(s.Fill), s.Justify(s.End), s.Gap(8)).Children(func() {
+			control("later", "稍后", nil, ghostButton, func() { a.examResumeOpen = false }).Disabled(a.examDiscarding)
+			control("discard", "放弃考试", nil, outlineButton, func() {
 				a.examExitOpen = true
-			}).TextColor(c.Theme().Danger).Disabled(a.examDiscarding)
-			control(c, "resume", action, nil, primaryButton, a.resumeExam).Disabled(a.examDiscarding)
+			}).Style(s.TextColor(s.Palette.Danger)).Disabled(a.examDiscarding)
+			control("resume", action, nil, primaryButton, a.resumeExam).Disabled(a.examDiscarding)
 		})
-	}).Width(500)
+	}, s.Width(500))
 }

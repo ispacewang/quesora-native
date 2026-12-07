@@ -1,8 +1,7 @@
-name: macOS Preview
+name: macOS Build
 
 on:
-  pull_request:
-    branches: [main]
+  workflow_call:
   workflow_dispatch:
 
 permissions:
@@ -42,11 +41,17 @@ jobs:
           files = runpy.run_path("build-preview.py")
           files["module_licenses"](Path.cwd(), Path("resources/licenses"), os.environ.copy())
           PY
-      - name: Build and verify Universal preview
+      - name: Build and verify Universal distribution
         run: |
+          set -euo pipefail
+          version=$(python3 -c 'import json; print(json.load(open("mygo.json"))["version"])')
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            test "$GITHUB_REF_NAME" = "v$version"
+          fi
           go tool mygo build -platform darwin/universal -o build/macos -sign -
-          bundle=build/macos/darwin-universal/QuesoraNativePreview.app
-          executable="$bundle/Contents/MacOS/QuesoraNativePreview"
+          bundle=build/macos/darwin-universal/Quesora.app
+          executable="$bundle/Contents/MacOS/Quesora"
+          test "$(plutil -extract CFBundleShortVersionString raw "$bundle/Contents/Info.plist")" = "$version"
           lipo "$executable" -verify_arch arm64 x86_64
           codesign --verify --deep --strict "$bundle"
           test "$(plutil -extract CFBundleIconName raw "$bundle/Contents/Info.plist")" = AppIcon
@@ -57,10 +62,16 @@ jobs:
           test ! -e "$bundle/Contents/Resources/docs"
           "$executable" -snapshot "$RUNNER_TEMP/quesora-macos.png" -scene settings
           test -s "$RUNNER_TEMP/quesora-macos.png"
-          hdiutil verify build/macos/darwin-universal/*.dmg
+          mkdir -p build/release
+          dmg="QuesoraNative-$version-macos-universal.dmg"
+          cp "build/macos/darwin-universal/quesora-$version.dmg" "build/release/$dmg"
+          hdiutil verify "build/release/$dmg"
+          (cd build/release && shasum -a 256 "$dmg" > "QuesoraNative-$version-macos-SHA256SUMS.txt")
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
-          name: macos-universal-preview
-          path: build/macos/darwin-universal/*.dmg
+          name: macos-universal
+          path: |
+            build/release/QuesoraNative-*-macos-universal.dmg
+            build/release/QuesoraNative-*-macos-SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 14

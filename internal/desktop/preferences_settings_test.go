@@ -105,7 +105,7 @@ func TestSettingsBackupUIAndKeyboardIsolation(t *testing.T) {
 	if !a.quick {
 		click(t, tt, "设置：速刷")
 	}
-	tt.Wheel(725, 420, 0, 900)
+	tt.Wheel(ui.Point{X: 725, Y: 420}, 0, 900, false, 0)
 	tt.Advance(200 * time.Millisecond)
 	click(t, tt, "备份全部数据")
 	deadline := time.After(10 * time.Second)
@@ -150,7 +150,7 @@ func TestGroupedToolbarAndSettingsFitSmallWindows(t *testing.T) {
 		for _, dark := range []bool{false, true} {
 			a := newApp()
 			a.dark = dark
-			tt := ui.NewTester(a.view, width, 500)
+			tt := ui.NewTester(a.view, float32(width), 500)
 			heading, ok := tt.Find("刷题工具栏")
 			if !ok {
 				t.Fatal("toolbar missing")

@@ -30,7 +30,7 @@ func TestExamDraftResumesWithOriginalAnswersAndDeadline(t *testing.T) {
 	if err := reopened.loadExamDraft(); err != nil || !reopened.examResumeOpen {
 		t.Fatal("missing resume prompt", err)
 	}
-	tt := ui.NewTester(reopened.view, 1200, 800)
+	tt := ui.NewTesterWith(reopened.view, 1200, 800, ui.TesterOptions{Now: time.Now()})
 	click(t, tt, "继续考试")
 	drainMistakeJobs(t, a, updates)
 	got := reopened.exam
@@ -39,6 +39,7 @@ func TestExamDraftResumesWithOriginalAnswersAndDeadline(t *testing.T) {
 		t.Fatal("saved progress changed on resume")
 	}
 	reopened.examExitOpen = true
+	reopened.refreshView()
 	tt.Frame()
 	click(t, tt, "确认退出考试")
 	drainMistakeJobs(t, a, updates)
@@ -67,7 +68,7 @@ func TestExpiredExamDraftOpensResultsAndSavesOnce(t *testing.T) {
 	if err := reopened.loadExamDraft(); err != nil {
 		t.Fatal(err)
 	}
-	tt := ui.NewTester(reopened.view, 1200, 800)
+	tt := ui.NewTesterWith(reopened.view, 1200, 800, ui.TesterOptions{Now: time.Now()})
 	click(t, tt, "查看结果")
 	got := reopened.exam
 	if got == nil || !got.Submitted || !got.TimedOut || got.Correct != 1 {

@@ -1,9 +1,11 @@
 # Changelog
 
-## 0.1.3-preview.1
+## 0.1.3
 
 - macOS 使用 AppKit 标题栏、交通灯与工具栏，学习操作也可从菜单栏访问。
 - 新设置默认使用圆角。macOS 桌面和 Dock 使用同一套系统图标资源。
+- 发布 Windows x64 安装包、便携包和 macOS Universal DMG。macOS 包使用临时签名，尚未经过 Apple 公证。
+- 升级至 MyGo 1.0.0-beta.2。
 
 ## 0.1.2
 

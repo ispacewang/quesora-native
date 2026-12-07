@@ -74,6 +74,7 @@ func (a *app) openMainWindow() {
 		win.Update(func() {
 			if !a.closed {
 				a.startImport(paths)
+				a.refreshView()
 			}
 		})
 	})
@@ -163,7 +164,7 @@ func (a *app) configureMacMenu() {
 			if a.win == nil {
 				a.openMainWindow()
 			}
-			a.win.Update(action)
+			a.win.Update(func() { action(); a.refreshView() })
 		}
 	}
 	var studyMenu []*mygo.MenuItem

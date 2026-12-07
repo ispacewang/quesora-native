@@ -3,6 +3,7 @@ package desktop
 import (
 	"encoding/json"
 	"testing"
+	"time"
 
 	"github.com/egoist/mygo/ui"
 	"github.com/ispacewang/quesora-native/internal/domain"
@@ -15,7 +16,7 @@ func TestExamRetryKeepsHistoryAndOriginalOrder(t *testing.T) {
 		Responses: []domain.Response{{Correct: true}, {Choice: 1, OptionOrder: []int{1, 0}}, {Text: "3"}}, Important: []bool{false, true, false}, Marked: make([]bool, 3)}
 	original, _ := json.Marshal(source)
 	a.exam = source
-	tt := ui.NewTester(a.view, 1200, 1000)
+	tt := ui.NewTesterWith(a.view, 1200, 1000, ui.TesterOptions{Now: time.Now()})
 	if !tt.HasText("实际正确率 33%") || !tt.HasText("第 2 题为重要题") {
 		t.Fatal("missing actual accuracy or failing question")
 	}
@@ -45,6 +46,7 @@ func TestExamRetryKeepsHistoryAndOriginalOrder(t *testing.T) {
 	a.historyOpen = true
 	a.history = []historyRecord{{Key: "exam:example", Exam: source}}
 	a.historyExpanded = "exam:example"
+	a.refreshView()
 	tt.Frame()
 	if !tt.HasText("1/3 正确") {
 		t.Fatal("history used penalty score as correct count")

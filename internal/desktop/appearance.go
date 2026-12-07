@@ -3,6 +3,7 @@ package desktop
 
 import (
 	"github.com/egoist/mygo"
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -35,9 +36,7 @@ func (a *app) configureAppearance() {
 			return
 		}
 		a.systemAppearanceChanged(a.systemDark())
-		if a.win != nil {
-			a.win.Invalidate()
-		}
+		a.refreshView()
 	})
 }
 func (a *app) applyTheme() {
@@ -51,18 +50,18 @@ func (a *app) applyTheme() {
 	a.systemAppearanceChanged(dark)
 	a.persistPreferences()
 }
-func (a *app) appearanceSettings(c *ui.Context) {
-	ui.Column(c.Key("appearance")).FillWidth().Gap(8).Children(func() {
-		ui.Text(c, "外观").FontSize(13).FontWeight(500)
-		ui.Row(c).FillWidth().Gap(8).Children(func() {
+func (a *app) appearanceSettings() {
+	ui.Column().Key("appearance").Style(s.Width(s.Fill), s.Gap(8)).Children(func() {
+		ui.Text("外观").Style(s.FontSize(13), s.FontWeight(500))
+		ui.Row().Style(s.Width(s.Fill), s.Gap(8)).Children(func() {
 			for _, v := range []struct{ ID, Name string }{{"system", "跟随系统"}, {"light", "浅色"}, {"dark", "深色"}} {
 				style := outlineButton
 				if a.appearance == v.ID {
 					style = primaryButton
 				}
-				control(c, v.ID, v.Name, nil, style, func() { a.setAppearance(v.ID) }).Label("外观：" + v.Name).Grow(1).Basis(0)
+				control(v.ID, v.Name, nil, style, func() { a.setAppearance(v.ID) }).Label("外观："+v.Name).Style(s.Grow(1), s.Basis(0))
 			}
 		})
-		ui.Text(c, "跟随系统会响应系统外观变化；手动选择会在下次启动时保留。").FillWidth().FontSize(11).LineHeight(1.5).TextColor(c.Theme().TextMuted)
+		ui.Text("跟随系统会响应系统外观变化；手动选择会在下次启动时保留。").Style(s.Width(s.Fill), s.FontSize(11), s.LineHeight(1.5), s.TextColor(s.Palette.TextMuted))
 	})
 }

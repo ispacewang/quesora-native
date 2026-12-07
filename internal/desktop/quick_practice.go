@@ -16,7 +16,8 @@ func (a *app) stopQuickAdvance() {
 }
 
 // Start the timer on the first frame that shows the result, including after a slow AI response.
-func (a *app) updateQuickAdvance(c *ui.Context, blocked bool) {
+func (a *app) updateQuickAdvance(blocked bool) {
+	c := ui.Current()
 	if !a.quickFeedbackPending {
 		return
 	}
@@ -29,7 +30,7 @@ func (a *app) updateQuickAdvance(c *ui.Context, blocked bool) {
 		a.quickAdvanceAt = now.Add(quickFeedbackDuration)
 	}
 	if remaining := a.quickAdvanceAt.Sub(now); remaining > 0 {
-		c.After(remaining)
+		ui.OnCleanup(c.After(remaining, a.refreshView))
 		return
 	}
 	a.nextQuestion()

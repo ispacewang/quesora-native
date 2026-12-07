@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 
 	"github.com/egoist/mygo"
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -76,23 +77,22 @@ func (a *app) setShareDirectory(reset bool) {
 	}()
 }
 
-func (a *app) shareSettings(c *ui.Context) {
-	t := c.Theme()
-	ui.Column(c.Key("share-settings")).FillWidth().Gap(7).Children(func() {
-		ui.Text(c, "分享图片下载目录").FontSize(13).FontWeight(500)
+func (a *app) shareSettings() {
+	ui.Column().Key("share-settings").Style(s.Width(s.Fill), s.Gap(7)).Children(func() {
+		ui.Text("分享图片下载目录").Style(s.FontSize(13), s.FontWeight(500))
 		path := a.share.destination()
 		if path == "" {
 			path = "系统下载文件夹"
 		}
-		ui.Text(c, path).FillWidth().FontSize(11).TextColor(t.TextMuted).Selectable()
-		ui.Row(c).FillWidth().Gap(8).Wrap().Children(func() {
-			control(c, "share-dir", "选择文件夹…", nil, outlineButton, func() { a.setShareDirectory(false) }).Disabled(a.share.picking || a.share.pick == nil || a.store == nil)
+		ui.Text(path).Style(s.Width(s.Fill), s.FontSize(11), s.TextColor(s.Palette.TextMuted)).Selectable()
+		ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Wrap(true)).Children(func() {
+			control("share-dir", "选择文件夹…", nil, outlineButton, func() { a.setShareDirectory(false) }).Disabled(a.share.picking || a.share.pick == nil || a.store == nil)
 			if a.share.directory != "" {
-				control(c, "share-dir-reset", "恢复默认", nil, ghostButton, func() { a.setShareDirectory(true) }).Disabled(a.share.picking)
+				control("share-dir-reset", "恢复默认", nil, ghostButton, func() { a.setShareDirectory(true) }).Disabled(a.share.picking)
 			}
 		})
 		if a.share.settingsMessage != "" {
-			ui.Text(c, a.share.settingsMessage).FillWidth().FontSize(11).TextColor(t.Danger)
+			ui.Text(a.share.settingsMessage).Style(s.Width(s.Fill), s.FontSize(11), s.TextColor(s.Palette.Danger))
 		}
 	})
 }

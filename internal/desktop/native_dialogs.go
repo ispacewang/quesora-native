@@ -5,14 +5,14 @@ package desktop
 import (
 	"strings"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
-func dialogClose(c *ui.Context, key string, open *bool) {
-	control(c, key, "", closeIcon, ghostButton, func() { *open = false }).Label("关闭弹窗").Absolute().Right(16).Top(16).Size(16, 16).Padding(0)
+func dialogClose(key string, open *bool) {
+	control(key, "", closeIcon, ghostButton, func() { *open = false }).Label("关闭弹窗").Style(s.Position(s.Absolute), s.Right(16), s.Top(16), s.Padding(0)).Style(s.Width(16), s.Height(16))
 }
-func (a *app) libraryDialogs(c *ui.Context) {
-	t := c.Theme()
+func (a *app) libraryDialogs() {
 	// Escape and backdrop dismissal are handled by DialogBase.
 	if !a.importOpen {
 		a.mappingState = mappingState{}
@@ -22,101 +22,111 @@ func (a *app) libraryDialogs(c *ui.Context) {
 	if a.importPreview != nil || a.mapOpen {
 		width = 608
 	}
-	nativeModal(c.Key("import-dialog"), &a.importOpen, func() {
-		ui.Column(c).FillWidth().Gap(12).Children(func() {
+	nativeModal(&a.importOpen, false, func() {
+		ui.Column().Style(s.Width(s.Fill), s.Gap(12)).Children(func() {
 			if a.mapOpen {
-				a.mappingEditor(c)
+				a.mappingEditor()
 			} else if p := a.importPreview; p != nil {
-				ui.Text(c, "导入预览").FontSize(18).FontWeight(600)
-				a.importPreviewView(c, p)
+				ui.Text("导入预览").Style(s.FontSize(18), s.FontWeight(600))
+				a.importPreviewView(p)
 			} else {
-				ui.Text(c, "上传题库").FontSize(18).FontWeight(600).LineHeight(1)
-				ui.RichText(c).FillWidth().FontSize(14).LineHeight(1.43).TextColor(t.TextMuted).Children(func() {
-					ui.Text(c, "支持 Excel/CSV，多 sheet 分别生成题库。自动识别表头、顶部说明、分列选项和五种题型；无法确定的数据会提示来源行。 ")
-					ui.Text(c, "题库模板").TextColor(t.Accent).Underline().Label("题库模板").Focusable().Disabled(a.importBusy).OnClick(a.saveTemplate)
-				})
-				zone := ui.ButtonBase(c.Key("import-drop")).Label("选择题库文件").FillWidth().Padding(32, 16).Radius(cornerRadius(c, 100)).Border(2, t.Border).BorderStyle(ui.BorderDashed).Center().Disabled(a.importBusy).OnClick(a.pickQuestionFile)
-				if zone.Hovered() || zone.FileDragOver() {
-					zone.BorderColor(t.Accent.Alpha(.5)).Background(t.Accent.Alpha(.05))
-				}
+				ui.Text("上传题库").Style(s.FontSize(18), s.FontWeight(600), s.LineHeight(1))
+				ui.RichText(func() {
+					ui.Text("支持 Excel/CSV，多 sheet 分别生成题库。自动识别表头、顶部说明、分列选项和五种题型；无法确定的数据会提示来源行。 ")
+					ui.Text("题库模板").Style(s.TextColor(s.Palette.Accent), s.Underline(true)).Label("题库模板").Focusable().Disabled(a.importBusy).OnClick(afterViewChange(a.saveTemplate))
+				}).Style(s.Width(s.Fill), s.FontSize(14), s.LineHeight(1.43), s.TextColor(s.Palette.TextMuted))
+				zone := ui.ButtonBase().Key("import-drop").Label("选择题库文件").Style(s.Width(s.Fill), s.Padding(32, 16), s.Radius(cornerRadius(100)), s.BorderWidth(2), s.BorderColor(s.Palette.Border), s.BorderStyle(s.Dashed), s.Align(s.Center), s.Justify(s.Center)).Disabled(a.importBusy).OnClick(afterViewChange(a.pickQuestionFile))
+				dragging := ui.NewSignal(false)
+				border, background := s.BorderColor(s.Palette.Accent.Alpha(.5)), s.Background(s.Palette.Accent.Alpha(.05))
+				zone.Style(s.Hover(border, background), s.When(dragging.Get, border, background)).OnFileDragOver(dragging.Set)
 				zone.Children(func() {
-					ui.Column(c).AlignItems(ui.Center).Gap(16).Children(func() {
-						ui.Icon(c, uploadIcon).Size(32, 32).TextColor(t.Accent.Alpha(.6))
-						ui.RichText(c, ui.Span{Text: "拖入文件，或 ", Color: t.TextMuted}, ui.Span{Text: "点击上传", Color: t.Accent, Weight: 500}).FontSize(14)
+					ui.Column().Style(s.Align(s.Center), s.Gap(16)).Children(func() {
+						ui.Icon(uploadIcon).Style(s.Width(32), s.Height(32)).Style(s.TextColor(s.Palette.Accent.Alpha(.6)))
+						ui.RichText(func() {
+							ui.Text("拖入文件，或 ").Style(s.TextColor(s.Palette.TextMuted))
+							ui.Text("点击上传").Style(s.TextColor(s.Palette.Accent), s.FontWeight(500))
+						}).Style(s.FontSize(14))
 					})
 				})
-				if paths := zone.DroppedFiles(); len(paths) > 0 && !a.importBusy {
-					a.startImport(append([]string(nil), paths...))
-				}
-			}
-			if a.importMessage != "" {
-				color := t.TextMuted
-				if a.importError {
-					color = t.Danger
-				}
-				ui.Text(c, a.importMessage).FillWidth().FontSize(12).TextColor(color).Selectable()
-			}
-			if !a.mapOpen && a.importPreview == nil && len(a.importWarnings) > 0 {
-				ui.Scroll(c.Key("import-warnings")).FillWidth().MaxHeight(100).Children(func() {
-					ui.Text(c, strings.Join(a.importWarnings, "\n")).FontSize(11).TextColor(t.TextMuted).FillWidth()
+				zone.OnFileDrop(func(paths []string) {
+					if len(paths) > 0 && !a.importBusy {
+						a.startImport(append([]string(nil), paths...))
+						a.refreshView()
+					}
 				})
 			}
-			ui.Row(c).FillWidth().Justify(ui.End).Gap(8).Children(func() {
+			if a.importMessage != "" {
+				color := s.Palette.TextMuted
+				if a.importError {
+					color = s.Palette.Danger
+				}
+				ui.Text(a.importMessage).Style(s.Width(s.Fill), s.FontSize(12), s.TextColor(color)).Selectable()
+			}
+			if !a.mapOpen && a.importPreview == nil && len(a.importWarnings) > 0 {
+				ui.ScrollView().Key("import-warnings").Style(s.Width(s.Fill), s.MaxHeight(100)).Children(func() {
+					ui.Text(strings.Join(a.importWarnings, "\n")).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted), s.Width(s.Fill))
+				})
+			}
+			ui.Row().Style(s.Width(s.Fill), s.Justify(s.End), s.Gap(8)).Children(func() {
 				if a.mapOpen {
-					control(c, "back-to-preview", "取消调整", nil, outlineButton, func() { a.mapOpen = false; a.importMessage = "" }).Disabled(a.importBusy)
-					control(c, "apply-columns", "重新解析", nil, primaryButton, a.applyMapping).Disabled(a.importBusy)
+					control("back-to-preview", "取消调整", nil, outlineButton, func() { a.mapOpen = false; a.importMessage = "" }).Disabled(a.importBusy)
+					control("apply-columns", "重新解析", nil, primaryButton, a.applyMapping).Disabled(a.importBusy)
 					return
 				}
 				if a.mapBook != nil && len(a.mapBook.Sheets) > 0 {
-					control(c, "map-columns", "手动指定列", nil, outlineButton, a.openMapping).Disabled(a.importBusy)
+					control("map-columns", "手动指定列", nil, outlineButton, a.openMapping).Disabled(a.importBusy)
 				}
 				label := "关闭"
 				if a.importPreview != nil && !a.importBusy {
 					label = "取消"
-					control(c, "replace-import", "换一个文件", nil, ghostButton, a.pickQuestionFile).Height(36)
+					control("replace-import", "换一个文件", nil, ghostButton, a.pickQuestionFile).Style(s.Height(36))
 				}
-				control(c, "close-import", label, nil, outlineButton, a.closeImport).Label("关闭").Height(36).Padding(0, 16)
+				control("close-import", label, nil, outlineButton, a.closeImport).Label("关闭").Style(s.Height(36), s.Padding(0, 16))
 				if a.importPreview != nil {
-					control(c, "confirm-import", "确认导入", nil, primaryButton, a.confirmImport).Height(36).Padding(0, 16).Disabled(a.importBusy)
+					control("confirm-import", "确认导入", nil, primaryButton, a.confirmImport).Style(s.Height(36), s.Padding(0, 16)).Disabled(a.importBusy)
 				}
 			})
 		})
-		control(c, "close-import-x", "", closeIcon, ghostButton, a.closeImport).Label("关闭弹窗").Absolute().Right(16).Top(16).Size(16, 16).Padding(0)
-	}).Width(width).Radius(cornerRadius(c, 120)).Padding(24).Border(1, t.Border)
-	nativeModal(c.Key("clear-wrong-dialog"), &a.wrongClearOpen, func() {
+		control("close-import-x", "", closeIcon, ghostButton, a.closeImport).Label("关闭弹窗").Style(s.Position(s.Absolute), s.Right(16), s.Top(16), s.Padding(0)).Style(s.Width(16), s.Height(16))
+	}, s.Width(width), s.Radius(cornerRadius(120)), s.Padding(24), s.BorderWidth(1), s.BorderColor(s.Palette.Border))
+	nativeModal(&a.wrongClearOpen, false, func() {
 		scope := "所有题库的错题"
 		if a.wrongClearBank != "" {
 			scope = "「" + a.wrongClearBank + "」的错题"
 		}
-		ui.Text(c, "清空错题库？").FontSize(18).FontWeight(600)
-		ui.Text(c, scope+"将从待重刷列表移除，原题库、答题统计和备注会保留。").
-			FillWidth().FontSize(14).LineHeight(1.55).TextColor(t.TextMuted)
-		ui.Row(c).FillWidth().Justify(ui.End).Gap(8).Children(func() {
-			control(c, "cancel-clear", "取消", nil, outlineButton, func() { a.wrongClearOpen = false }).
+		ui.Text("清空错题库？").Style(s.FontSize(18), s.FontWeight(600))
+		ui.Text(scope+"将从待重刷列表移除，原题库、答题统计和备注会保留。").
+			Style(s.Width(s.Fill), s.FontSize(14), s.LineHeight(1.55), s.TextColor(s.Palette.TextMuted))
+		ui.Row().Style(s.Width(s.Fill), s.Justify(s.End), s.Gap(8)).Children(func() {
+			control("cancel-clear", "取消", nil, outlineButton, func() { a.wrongClearOpen = false }).
 				Label("取消清空错题").Disabled(a.wrongClearBusy)
-			control(c, "confirm-clear", "确认清空", nil, primaryButton, a.confirmWrongClear).
-				Label("确认清空错题").Background(ui.Hex("#a44740")).TextColor(ui.Hex("#fff6f3")).Disabled(a.wrongClearBusy)
+			control("confirm-clear", "确认清空", nil, primaryButton, a.confirmWrongClear).
+				Label("确认清空错题").Style(s.Background(s.Hex("#a44740")), s.TextColor(s.Hex("#fff6f3"))).Disabled(a.wrongClearBusy)
 		})
-	}).Width(460)
-	nativeModal(c.Key("delete-dialog"), &a.deleteOpen, func() {
-		ui.Column(c).FillWidth().Gap(16).Children(func() {
-			ui.Text(c, "删除题库").FontSize(18).FontWeight(600)
-			ui.Text(c, "删除“"+a.deleteName+"”及其答题记录？原始 Excel / CSV 文件会保留。").FillWidth().FontSize(14).TextColor(t.TextMuted)
-			ui.Row(c).FillWidth().Justify(ui.End).Gap(8).Children(func() {
-				control(c, "cancel-delete", "取消", nil, outlineButton, func() { a.deleteOpen = false }).Disabled(a.importBusy)
-				control(c, "confirm-delete", "确认删除", nil, primaryButton, a.deleteSelectedBank).Disabled(a.importBusy)
+	}, s.Width(460))
+	nativeModal(&a.deleteOpen, false, func() {
+		ui.Column().Style(s.Width(s.Fill), s.Gap(16)).Children(func() {
+			ui.Text("删除题库").Style(s.FontSize(18), s.FontWeight(600))
+			ui.Text("删除“"+a.deleteName+"”及其答题记录？原始 Excel / CSV 文件会保留。").Style(s.Width(s.Fill), s.FontSize(14), s.TextColor(s.Palette.TextMuted))
+			ui.Row().Style(s.Width(s.Fill), s.Justify(s.End), s.Gap(8)).Children(func() {
+				control("cancel-delete", "取消", nil, outlineButton, func() { a.deleteOpen = false }).Disabled(a.importBusy)
+				control("confirm-delete", "确认删除", nil, primaryButton, a.deleteSelectedBank).Disabled(a.importBusy)
 			})
 		})
-		dialogClose(c, "close-delete-x", &a.deleteOpen)
-	}).Width(440).Radius(cornerRadius(c, 120)).Padding(24).Border(1, t.Border)
+		dialogClose("close-delete-x", &a.deleteOpen)
+	}, s.Width(440), s.Radius(cornerRadius(120)), s.Padding(24), s.BorderWidth(1), s.BorderColor(s.Palette.Border))
 }
 
 // nativeModal 统一模态遮罩和可用尺寸；回调只能使用本次构建中的元素，不可跨帧保存。
-func nativeModal(c *ui.Context, open *bool, fn func()) ui.Element {
-	w, h := c.Size()
-	return ui.DialogBase(c, open, func(back, panel ui.Element) {
-		back.Background(ui.RGBA(0, 0, 0, .5))
-		panel.Padding(24).Gap(16).Radius(cornerRadius(c, min(w, h)-40)).Clip().Background(c.Theme().Background).Border(1, c.Theme().Border).MaxWidth(w-40).MaxHeight(h-40).Shadow(0, 10, 24, 0, ui.RGBA(0, 0, 0, .15))
+func nativeModal(open *bool, disabled bool, fn func(), attrs ...s.Attr) {
+	if !*open {
+		return
+	}
+	w, h := contextDimensions()
+	ui.DialogBase(boundOpen(open), func(back, panel ui.Element) {
+		back.Style(s.Background(s.RGBA(0, 0, 0, .5)))
+		panel.Style(s.Padding(24)).Style(s.Gap(16)).Style(s.Radius(cornerRadius(min(w, h)-40))).Style(s.Overflow(s.Clip)).Style(s.Background(s.Palette.Background)).Style(s.BorderWidth(1), s.BorderColor(s.Palette.Border)).Style(s.MaxWidth(w - 40)).Style(s.MaxHeight(h - 40)).Style(s.Shadow(s.BoxShadow{X: 0, Y: 10, Blur: 24, Spread: 0, Color: s.RGBA(0, 0, 0, .15)}))
+		panel.Style(attrs...).Disabled(disabled)
 		fn()
 	})
 }

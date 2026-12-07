@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"path/filepath"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -122,33 +123,33 @@ func (a *app) acceptRestoredState(next *restorableState) {
 	a.applyTheme()
 }
 
-func (a *app) restoreDialog(c *ui.Context) {
+func (a *app) restoreDialog() {
 	if a.restoreBusy {
 		a.restoreOpen = true
 	}
-	_, height := c.Size()
-	nativeModal(c.Key("restore-confirmation"), &a.restoreOpen, func() {
-		ui.Text(c, "从备份恢复全部数据").FontSize(18).FontWeight(600)
-		ui.Scroll(c.Key("restore-confirm-body")).FillWidth().MaxHeight(max(100, height-200)).Children(func() {
-			ui.Column(c).FillWidth().Gap(12).Children(func() {
-				ui.Text(c, "将替换当前全部题库、答题记录、已保存考试/错题本和学习设置。恢复前会自动保存当前数据的安全备份。").FillWidth().FontSize(13).LineHeight(1.5)
-				ui.Text(c, a.restorePath).FillWidth().FontSize(11).TextColor(c.Theme().TextMuted).Selectable()
+	_, height := contextDimensions()
+	nativeModal(&a.restoreOpen, false, func() {
+		ui.Text("从备份恢复全部数据").Style(s.FontSize(18), s.FontWeight(600))
+		ui.ScrollView().Key("restore-confirm-body").Style(s.Width(s.Fill), s.MaxHeight(max(100, height-200))).Children(func() {
+			ui.Column().Style(s.Width(s.Fill), s.Gap(12)).Children(func() {
+				ui.Text("将替换当前全部题库、答题记录、已保存考试/错题本和学习设置。恢复前会自动保存当前数据的安全备份。").Style(s.Width(s.Fill), s.FontSize(13), s.LineHeight(1.5))
+				ui.Text(a.restorePath).Style(s.Width(s.Fill), s.FontSize(11), s.TextColor(s.Palette.TextMuted)).Selectable()
 				if a.restoreBusy || a.backupError {
-					color := c.Theme().TextMuted
+					color := s.Palette.TextMuted
 					if a.backupError {
-						color = c.Theme().Danger
+						color = s.Palette.Danger
 					}
-					ui.Text(c, a.backupMessage).FillWidth().FontSize(12).LineHeight(1.5).TextColor(color)
+					ui.Text(a.backupMessage).Style(s.Width(s.Fill), s.FontSize(12), s.LineHeight(1.5), s.TextColor(color))
 				}
 			})
 		})
-		ui.Row(c).FillWidth().Justify(ui.End).Gap(8).Children(func() {
-			control(c, "cancel-restore", "取消", nil, outlineButton, func() { a.restoreOpen = false }).Disabled(a.restoreBusy)
+		ui.Row().Style(s.Width(s.Fill), s.Justify(s.End), s.Gap(8)).Children(func() {
+			control("cancel-restore", "取消", nil, outlineButton, func() { a.restoreOpen = false }).Disabled(a.restoreBusy)
 			label := "确认恢复"
 			if a.restoreBusy {
 				label = "正在恢复…"
 			}
-			control(c, "confirm-restore", label, nil, primaryButton, a.confirmRestore).Label("确认恢复").Disabled(a.restoreBusy)
+			control("confirm-restore", label, nil, primaryButton, a.confirmRestore).Label("确认恢复").Disabled(a.restoreBusy)
 		})
-	}).Width(480)
+	}, s.Width(480))
 }

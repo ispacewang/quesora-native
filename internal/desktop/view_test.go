@@ -47,7 +47,7 @@ func TestPracticeFeedbackAndPanelControlsHaveSeparateSpace(t *testing.T) {
 	for _, size := range [][2]int{{1450, 800}, {800, 500}} {
 		a := newApp()
 		a.configureScene("wrong")
-		tt := ui.NewTester(a.view, size[0], size[1])
+		tt := ui.NewTester(a.view, float32(size[0]), float32(size[1]))
 		box, ok := tt.Find("题目滚动区域")
 		toggle, found := tt.Find("切换统计面板")
 		if !ok || !found || box.Y+box.H > toggle.Y || toggle.Y+toggle.H > float32(size[1]) {
@@ -98,7 +98,7 @@ func TestResponsiveLayout(t *testing.T) {
 			a.leftOpen = false
 			a.rightOpen = false
 		}
-		tt := ui.NewTester(a.view, size[0], size[1])
+		tt := ui.NewTester(a.view, float32(size[0]), float32(size[1]))
 		for _, label := range []string{"选择题库：数学基础", "A. −1", "设置", "切换错题面板"} {
 			r, ok := tt.Find(label)
 			if !ok || r.W <= 0 || r.X < 0 || r.X+r.W > float32(size[0])+1 {

@@ -1,4 +1,4 @@
-name: Windows CI and Release
+name: Desktop CI and Release
 
 on:
   push:
@@ -12,7 +12,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: windows-${{ github.ref }}
+  group: desktop-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -50,18 +50,29 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  macos:
+    name: macOS
+    uses: ./.github/workflows/macos.yml
+
   release:
     name: Publish tagged release
     if: startsWith(github.ref, 'refs/tags/v') && github.event_name == 'push'
-    needs: build
+    needs: [build, macos]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6
         with:
           name: windows-x64
+          path: release
+      - uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6
+        with:
+          name: macos-universal
           path: release
       - name: Verify checksums and publish
         shell: bash
@@ -70,11 +81,20 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          (cd release && sha256sum --check *-SHA256SUMS.txt)
+          version="${GITHUB_REF_NAME#v}"
+          prefix="QuesoraNative-$version"
+          for asset in "$prefix"-windows-x64.exe "$prefix"-windows-x64.zip "$prefix"-setup-windows-x64.exe \
+                       "$prefix"-macos-universal.dmg "$prefix"-SHA256SUMS.txt "$prefix"-macos-SHA256SUMS.txt; do
+            test -s "release/$asset"
+          done
+          (cd release && sha256sum --check "$prefix-SHA256SUMS.txt" "$prefix-macos-SHA256SUMS.txt")
+          awk -v heading="## $version" '$0 == heading { section=1; next }
+            section && /^## / { exit } section { print }' CHANGELOG.md > "$RUNNER_TEMP/release-notes.md"
+          test -s "$RUNNER_TEMP/release-notes.md"
           flags=()
           if [[ "$GITHUB_REF_NAME" == *-* ]]; then
             flags+=(--prerelease --latest=false)
           fi
           gh release create "$GITHUB_REF_NAME" release/* \
             --verify-tag --title "Quesora Native $GITHUB_REF_NAME" \
-            --generate-notes "${flags[@]}"
+            --notes-file "$RUNNER_TEMP/release-notes.md" "${flags[@]}"

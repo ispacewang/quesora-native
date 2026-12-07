@@ -2,6 +2,7 @@ package desktop
 
 import (
 	"fmt"
+	mygostyle "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/ispacewang/quesora-native/internal/domain"
 	"sort"
@@ -14,6 +15,7 @@ type studyFilter struct {
 	Repeated                        bool
 }
 type studyState struct {
+	studyCache             studyResults
 	freshCycle             int64
 	studyGeneration        uint64
 	studyOpen              bool
@@ -106,21 +108,21 @@ func (a *app) openStudy() {
 	a.studyPage = 0
 	a.studyOpen = true
 }
-func studyMenu(c *ui.Context, key string, value *string, names []string, changed func()) {
+func studyMenu(key string, value *string, names []string, changed func()) {
 	label := key + " · 全部"
 	if *value != "" {
 		label = *value
 	}
-	control(c, key, label, nil, outlineButton, nil).Label(key).Menu(func(m *ui.Menu) {
-		if m.Item("全部").Checked(*value == "").Chosen() {
+	control(key, label, nil, outlineButton, nil).Label(key).Menu(func(m *ui.Menu) {
+		m.Item("全部").Checked(*value == "").OnClick(afterViewChange(func() {
 			*value = ""
 			changed()
-		}
+		}))
 		for _, s := range names {
-			if m.Item(s).Checked(s == *value).Chosen() {
+			m.Item(s).Checked(s == *value).OnClick(afterViewChange(func() {
 				*value = s
 				changed()
-			}
+			}))
 		}
 	})
 }
@@ -159,79 +161,83 @@ func (a *app) studyResults(f studyFilter) studyResults {
 	}
 	return out
 }
-func (a *app) studyDialog(c *ui.Context) {
+func (a *app) studyDialog() {
 	f := &a.studyDraft
-	_, h := c.Size()
-	nativeModal(c.Key("study"), &a.studyOpen, func() {
-		ui.Text(c, "选题练习 · "+a.bank).FontSize(18).FontWeight(600)
-		input := ui.TextInput(c.Key("query"), &f.Query).Label("搜索题目").Placeholder("搜索题干、试题编号或我的备注").FillWidth().Height(36).Padding(6, 10).Border(1, c.Theme().Border)
-		cached := ui.Local(input, "results", func() studyResults { return studyResults{} })
-		if !cached.valid || cached.generation != a.studyGeneration || cached.filter != *f {
-			*cached = a.studyResults(*f)
-			a.studyPage = 0
-		}
-		ui.Row(c).FillWidth().Gap(6).Wrap().Children(func() {
-			if len(cached.names[0]) > 0 {
-				studyMenu(c, "一级纲要", &f.Chapter, cached.names[0], func() { f.Topic = "" })
+	_, h := contextDimensions()
+	nativeModal(&a.studyOpen, false, func() {
+		ui.Text("选题练习 · "+a.bank).Style(mygostyle.FontSize(18), mygostyle.FontWeight(600))
+		query := boundValue(&f.Query)
+		ui.TextInput(query).Placeholder("搜索题干、试题编号或我的备注").Key("query").Label("搜索题目").Style(mygostyle.Width(mygostyle.Fill), mygostyle.Height(36), mygostyle.Padding(6, 10), mygostyle.BorderWidth(1), mygostyle.BorderColor(mygostyle.Palette.Border))
+		ui.Dynamic(func() {
+			f.Query = query.Get()
+			cached := &a.studyCache
+			if !cached.valid || cached.generation != a.studyGeneration || cached.filter != *f {
+				*cached = a.studyResults(*f)
+				a.studyPage = 0
 			}
-			if len(cached.names[1]) > 0 {
-				studyMenu(c, "二级纲要", &f.Topic, cached.names[1], func() {})
-			}
-			if len(cached.names[2]) > 0 {
-				studyMenu(c, "题目分类", &f.Category, cached.names[2], func() {})
-			}
-			style := outlineButton
-			if f.Repeated {
-				style = primaryButton
-			}
-			control(c, "repeat", "反复错题", nil, style, func() { f.Repeated = !f.Repeated }).Tooltip("累计答错至少两次的题目")
-		})
-		n := len(cached.matches)
-		pages := max(1, (n+9)/10)
-		a.studyPage = min(a.studyPage, pages-1)
-		ui.Scroll(c.Key(fmt.Sprintf("found-%d", a.studyPage))).FillWidth().MaxHeight(max(90, h-324)).Children(func() {
-			ui.Column(c).FillWidth().Gap(4).Children(func() {
-				if n == 0 {
-					ui.Text(c, "没有匹配题目，请调整筛选或关键词。").FontSize(13)
+			ui.Row().Style(mygostyle.Width(mygostyle.Fill), mygostyle.Gap(6), mygostyle.Wrap(true)).Children(func() {
+				if len(cached.names[0]) > 0 {
+					studyMenu("一级纲要", &f.Chapter, cached.names[0], func() { f.Topic = "" })
 				}
-				for _, i := range cached.matches[a.studyPage*10 : min(n, (a.studyPage+1)*10)] {
-					q := a.questions[i]
-					r := a.answers[q.ID]
-					ui.ButtonBase(c.Key(q.ID)).Label("定位题目："+q.ID).FillWidth().Padding(8).Border(1, c.Theme().Border).OnClick(func() { a.applyStudyFilter(*f, q.ID) }).Children(func() {
-						ui.Column(c).FillWidth().Gap(4).Children(func() {
-							prompt := q.Prompt
-							if number := metaText(q, "试题编号"); number != "" {
-								prompt = number + " · " + prompt
-							}
-							ui.Text(c, prompt).FillWidth().SingleLine().FontSize(14)
-							if r.Note != "" {
-								ui.Text(c, "备注："+r.Note).FillWidth().SingleLine().FontSize(12)
-							}
-							wrong, streak, last := r.PracticeSummary()
-							if len(r.Attempts) == 0 && !r.Correct {
-								if _, ok := a.answers[q.ID]; ok {
-									wrong = 1
+				if len(cached.names[1]) > 0 {
+					studyMenu("二级纲要", &f.Topic, cached.names[1], func() {})
+				}
+				if len(cached.names[2]) > 0 {
+					studyMenu("题目分类", &f.Category, cached.names[2], func() {})
+				}
+				style := outlineButton
+				if f.Repeated {
+					style = primaryButton
+				}
+				control("repeat", "反复错题", nil, style, func() { f.Repeated = !f.Repeated }).Tooltip("累计答错至少两次的题目")
+			})
+			n := len(cached.matches)
+			pages := max(1, (n+9)/10)
+			a.studyPage = min(a.studyPage, pages-1)
+			ui.ScrollView().Key(fmt.Sprintf("found-%d", a.studyPage)).Style(mygostyle.Width(mygostyle.Fill), mygostyle.MaxHeight(max(90, h-324))).Children(func() {
+				ui.Column().Style(mygostyle.Width(mygostyle.Fill), mygostyle.Gap(4)).Children(func() {
+					if n == 0 {
+						ui.Text("没有匹配题目，请调整筛选或关键词。").Style(mygostyle.FontSize(13))
+					}
+					for _, i := range cached.matches[a.studyPage*10 : min(n, (a.studyPage+1)*10)] {
+						q := a.questions[i]
+						r := a.answers[q.ID]
+						ui.ButtonBase().Key(q.ID).Label("定位题目："+q.ID).Style(mygostyle.Width(mygostyle.Fill), mygostyle.Padding(8), mygostyle.BorderWidth(1), mygostyle.BorderColor(mygostyle.Palette.Border)).OnClick(afterViewChange(func() { a.applyStudyFilter(*f, q.ID) })).Children(func() {
+							ui.Column().Style(mygostyle.Width(mygostyle.Fill), mygostyle.Gap(4)).Children(func() {
+								prompt := q.Prompt
+								if number := metaText(q, "试题编号"); number != "" {
+									prompt = number + " · " + prompt
 								}
-							}
-							if wrong > 0 {
-								date := "日期未记录"
-								if last != 0 {
-									date = time.Unix(last, 0).Local().Format("2006-01-02")
+								ui.Text(prompt).Style(mygostyle.Width(mygostyle.Fill), mygostyle.SingleLine(true), mygostyle.FontSize(14))
+								if r.Note != "" {
+									ui.Text("备注："+r.Note).Style(mygostyle.Width(mygostyle.Fill), mygostyle.SingleLine(true), mygostyle.FontSize(12))
 								}
-								ui.Text(c, fmt.Sprintf("累计错 %d 次 · 最近错答 %s · 连续答对 %d 次", wrong, date, streak)).FontSize(12).TextColor(c.Theme().TextMuted)
-							}
+								wrong, streak, last := r.PracticeSummary()
+								if len(r.Attempts) == 0 && !r.Correct {
+									if _, ok := a.answers[q.ID]; ok {
+										wrong = 1
+									}
+								}
+								if wrong > 0 {
+									date := "日期未记录"
+									if last != 0 {
+										date = time.Unix(last, 0).Local().Format("2006-01-02")
+									}
+									ui.Textf("累计错 %d 次 · 最近错答 %s · 连续答对 %d 次", wrong, date, streak).Style(mygostyle.FontSize(12), mygostyle.TextColor(mygostyle.Palette.TextMuted))
+								}
+							})
 						})
-					})
-				}
+					}
+				})
+			})
+			ui.Row().Style(mygostyle.Width(mygostyle.Fill), mygostyle.Align(mygostyle.Center), mygostyle.Gap(6)).Children(func() {
+				control("prev", "上一页", nil, ghostButton, func() { a.studyPage-- }).Disabled(a.studyPage == 0)
+				ui.Textf("%d/%d", a.studyPage+1, pages).Style(mygostyle.FontSize(12))
+				control("next", "下一页", nil, ghostButton, func() { a.studyPage++ }).Disabled(a.studyPage+1 >= pages)
+				ui.Spacer()
+				control("cancel", "取消", nil, outlineButton, func() { a.studyOpen = false })
+				control("start", fmt.Sprintf("练习这 %d 题", n), nil, primaryButton, func() { a.applyStudyFilter(*f, "") }).Disabled(n == 0)
 			})
 		})
-		ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(6).Children(func() {
-			control(c, "prev", "上一页", nil, ghostButton, func() { a.studyPage-- }).Disabled(a.studyPage == 0)
-			ui.Text(c, fmt.Sprintf("%d/%d", a.studyPage+1, pages)).FontSize(12)
-			control(c, "next", "下一页", nil, ghostButton, func() { a.studyPage++ }).Disabled(a.studyPage+1 >= pages)
-			ui.Spacer(c)
-			control(c, "cancel", "取消", nil, outlineButton, func() { a.studyOpen = false })
-			control(c, "start", fmt.Sprintf("练习这 %d 题", n), nil, primaryButton, func() { a.applyStudyFilter(*f, "") }).Disabled(n == 0)
-		})
-	}).Width(680)
+	}, mygostyle.Width(680))
 }

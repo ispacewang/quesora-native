@@ -7,6 +7,7 @@ import (
 	"image/color"
 	"math"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/ispacewang/quesora-native/internal/diagram"
 	"github.com/ispacewang/quesora-native/internal/domain"
@@ -16,8 +17,6 @@ type figureView struct {
 	svg             *ui.SVG
 	paperBackground bool
 	viewport        ui.Rect
-	zoom            float32
-	offset          ui.Point
 	config          diagram.Config
 	sliders         []sliderValue
 	points          []diagram.MovablePoint
@@ -43,7 +42,7 @@ func loadFigure(q domain.Question) figureView {
 	if !(w > 0 && h > 0) || w > 4096 || h > 4096 {
 		return figureView{}
 	}
-	state := figureView{svg: svg, zoom: 1}
+	state := figureView{svg: svg}
 	if original, ok := q.Meta["diagramSvg"].(string); ok && original != "" {
 		_, err := diagram.SanitizeSVG(original)
 		state.paperBackground = err == nil
@@ -62,75 +61,114 @@ func loadFigure(q domain.Question) figureView {
 
 // questionDiagram keeps zoom and pan local to a question card. Exported figures
 // always use the original framing, regardless of the current viewport.
-func questionDiagram(c *ui.Context, q domain.Question, interactive bool) {
+func questionDiagram(q domain.Question, interactive bool) {
 	if q.Meta["diagram"] == nil && q.Meta["diagramSvg"] == nil {
 		return
 	}
-	t := c.Theme()
-	ui.Column(c.Key("figure-"+q.ID)).FillWidth().Margin(0, 0, 16, 0).Gap(6).Children(func() {
-		board := ui.Box(c.Key("figure-board")).FillWidth().MaxWidth(560).AlignSelf(ui.Center).Clip()
-		state := ui.Local(board, "camera", func() figureView { return loadFigure(q) })
-		if state.svg == nil {
-			board.Children(func() { ui.Text(c, "无法显示此题配图").TextColor(t.TextMuted).FontSize(11) })
+
+	figure := loadFigure(q)
+	ui.Column().Key("figure-"+q.ID).Style(style.Width(style.Fill), style.Margin(0, 0, 16, 0), style.Gap(6)).Children(func() {
+		zoom := ui.NewSignal(float32(1))
+		offset := ui.NewSignal(ui.Point{})
+		adjusted := ui.NewSignal(false)
+		var canvas ui.Element
+		if figure.svg == nil {
+			ui.Text("无法显示此题配图").Style(style.TextColor(style.Palette.TextMuted), style.FontSize(11))
 			return
 		}
-		w, h := state.svg.Size()
-		background := t.Surface
-		if state.paperBackground {
-			background = ui.Hex("#F8FAFC")
+		w, h := figure.svg.Size()
+		background := style.Palette.Surface
+		if figure.paperBackground {
+			background = style.Hex("#F8FAFC")
 		}
-		board.Height(min(300, max(110, 440*h/w))).Radius(10).Background(background).Border(1, t.Border.Alpha(.6)).
-			Label("题目配图").Children(func() {
-			canvas := ui.Box(c.Key("figure-canvas")).Fill().Draw(func(p *ui.Painter, r ui.Rect) {
-				state.viewport = r
-				zoom := state.zoom
-				x := r.X + r.W*(1-zoom)/2
-				y := r.Y + r.H*(1-zoom)/2
-				p.Image(state.svg, ui.Rect{X: x, Y: y, W: r.W * zoom, H: r.H * zoom}, ui.Contain)
-			})
-			if interactive && state.zoom == 1 && len(state.points) > 0 {
-				canvas.Label("拖动几何点").HandleInput(func(ev ui.InputEvent) bool {
-					return state.dragPoint(ev, state.viewport)
+		ui.Box().Key("figure-board").Label("题目配图").
+			Style(style.Width(style.Fill), style.MaxWidth(560), style.AlignSelf(style.Center), style.Overflow(style.Clip),
+				style.Height(min(300, max(110, 440*h/w))), style.Radius(10), style.Background(background),
+				style.BorderWidth(1), style.BorderColor(style.Palette.Border.Alpha(.6))).Children(func() {
+			ui.Dynamic(func() {
+				level := zoom.Get()
+				canvas = ui.Box().Key("figure-canvas").Style(style.Width(style.Fill), style.Height(style.Fill)).Draw(func(p *ui.Painter, r ui.Rect) {
+					figure.viewport = r
+					x := r.X + r.W*(1-level)/2
+					y := r.Y + r.H*(1-level)/2
+					p.Image(figure.svg, ui.Rect{X: x, Y: y, W: r.W * level, H: r.H * level}, ui.Contain)
 				})
-			}
-			if interactive && state.zoom > 1 {
-				limit := (state.zoom - 1) * 95
-				canvas.Draggable(&state.offset, ui.DraggableOptions{Bounds: &ui.Rect{X: -limit, Y: -limit, W: 2 * limit, H: 2 * limit}, Rigid: true})
-			}
+				if interactive && level == 1 && len(figure.points) > 0 {
+					canvas.Label("拖动几何点").OnPointer(func(ev ui.PointerEvent) {
+						if figure.dragPoint(ev, figure.viewport) {
+							canvas.Repaint()
+							adjusted.Set(len(figure.positions) > 0 || figure.hasChangedSlider())
+						}
+					})
+				}
+				if interactive && level > 1 {
+					limit := (level - 1) * 95
+					canvas.Draggable(offset, ui.DraggableOptions{Bounds: &ui.Rect{X: -limit, Y: -limit, W: 2 * limit, H: 2 * limit}, Rigid: true})
+				}
+			})
 		})
 		if !interactive {
 			return
 		}
-		for i := range state.sliders {
-			slider := &state.sliders[i]
-			ui.Row(c.Key(fmt.Sprintf("figure-slider-%d", i))).FillWidth().MaxWidth(500).AlignSelf(ui.Center).Gap(10).AlignItems(ui.Center).Children(func() {
-				label := fmt.Sprintf("%s = %.3g", slider.param.Name, slider.value)
-				ui.Text(c, label).FontSize(11).Width(78)
-				ui.Slider(c.Key("value"), &slider.value, slider.param.Min, slider.param.Max).Label("图形参数 " + slider.param.Name).Grow(1).OnChange(func() {
-					state.redraw()
-				})
+		sliders := make([]*ui.Signal[float64], len(figure.sliders))
+		for i, slider := range figure.sliders {
+			value := ui.NewSignal(slider.value)
+			sliders[i] = value
+			ui.Watch(value.Get, func(next, _ float64) {
+				figure.sliders[i].value = next
+				figure.redraw()
+				adjusted.Set(len(figure.positions) > 0 || figure.hasChangedSlider())
+				canvas.Repaint()
+			})
+			ui.Row().Key(fmt.Sprintf("figure-slider-%d", i)).Style(style.Width(style.Fill), style.MaxWidth(500), style.AlignSelf(style.Center), style.Gap(10), style.Align(style.Center)).Children(func() {
+				ui.Text(func() string { return fmt.Sprintf("%s = %.3g", slider.param.Name, value.Get()) }).Style(style.FontSize(11), style.Width(78))
+				ui.Slider(value, slider.param.Min, slider.param.Max).Key("value").Label("图形参数 " + slider.param.Name).Style(style.Grow(1))
 			})
 		}
-		if len(state.points) > 0 && state.zoom == 1 {
-			ui.Text(c, "可拖动图中的活动点").FontSize(11).TextColor(t.TextMuted).AlignSelf(ui.Center)
-		}
-		ui.Row(c.Key("figure-tools")).FillWidth().Justify(ui.Center).Gap(6).Children(func() {
-			control(c, "zoom-out", "−", nil, outlineButton, func() { state.zoom = max(1, state.zoom/1.25); state.offset = ui.Point{} }).Label("缩小配图").Disabled(state.zoom <= 1)
-			control(c, "zoom-in", "＋", nil, outlineButton, func() { state.zoom = min(4, state.zoom*1.25) }).Label("放大配图").Disabled(state.zoom >= 4)
-			for i, arrow := range []struct {
-				label, name string
-				x, y        float32
-			}{{"←", "左移配图", -1, 0}, {"↑", "上移配图", 0, -1}, {"↓", "下移配图", 0, 1}, {"→", "右移配图", 1, 0}} {
-				if state.zoom <= 1 {
-					break
+		if len(figure.points) > 0 {
+			ui.Dynamic(func() {
+				if zoom.Get() == 1 {
+					ui.Text("可拖动图中的活动点").Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted), style.AlignSelf(style.Center))
 				}
-				control(c, fmt.Sprintf("pan-%d", i), arrow.label, nil, ghostButton, func() {
-					limit := (state.zoom - 1) * 95
-					state.offset.X = min(limit, max(-limit, state.offset.X+34*arrow.x))
-					state.offset.Y = min(limit, max(-limit, state.offset.Y+34*arrow.y))
-				}).Label(arrow.name)
-			}
-			control(c, "zoom-reset", "重置", nil, ghostButton, func() { *state = loadFigure(q) }).Label("重置配图视图").Disabled(state.zoom <= 1 && len(state.positions) == 0 && !state.hasChangedSlider())
+			})
+		}
+		ui.Row().Key("figure-tools").Style(style.Width(style.Fill), style.Justify(style.Center), style.Gap(6)).Children(func() {
+			control("zoom-out", "−", nil, outlineButton, nil).Label("缩小配图").
+				Disabled(func() bool { return zoom.Get() <= 1 }).OnClick(func() {
+				zoom.Set(max(1, zoom.Peek()/1.25))
+				offset.Set(ui.Point{})
+			})
+			control("zoom-in", "＋", nil, outlineButton, nil).Label("放大配图").
+				Disabled(func() bool { return zoom.Get() >= 4 }).OnClick(func() { zoom.Set(min(4, zoom.Peek()*1.25)) })
+			ui.Dynamic(func() {
+				if zoom.Get() <= 1 {
+					return
+				}
+				for i, arrow := range []struct {
+					label, name string
+					x, y        float32
+				}{{"←", "左移配图", -1, 0}, {"↑", "上移配图", 0, -1}, {"↓", "下移配图", 0, 1}, {"→", "右移配图", 1, 0}} {
+					control(fmt.Sprintf("pan-%d", i), arrow.label, nil, ghostButton, nil).Label(arrow.name).OnClick(func() {
+						limit := (zoom.Peek() - 1) * 95
+						point := offset.Peek()
+						offset.Set(ui.Point{
+							X: min(limit, max(-limit, point.X+34*arrow.x)),
+							Y: min(limit, max(-limit, point.Y+34*arrow.y)),
+						})
+					})
+				}
+			})
+			control("zoom-reset", "重置", nil, ghostButton, nil).Label("重置配图视图").
+				Disabled(func() bool { return zoom.Get() <= 1 && !adjusted.Get() }).OnClick(func() {
+				figure = loadFigure(q)
+				for i, value := range sliders {
+					value.Set(figure.sliders[i].value)
+				}
+				adjusted.Set(false)
+				zoom.Set(1)
+				offset.Set(ui.Point{})
+				canvas.Repaint()
+			})
 		})
 	})
 }
@@ -159,10 +197,10 @@ func (s *figureView) redraw() {
 	}
 }
 
-func (s *figureView) dragPoint(ev ui.InputEvent, b ui.Rect) bool {
+func (s *figureView) dragPoint(ev ui.PointerEvent, b ui.Rect) bool {
 	pt, unit := s.config.BoardPointer(float64(ev.X), float64(ev.Y), float64(b.W), float64(b.H))
 	switch ev.Kind {
-	case ui.InputPointerDown:
+	case ui.PointerPress:
 		if ev.Button != 0 || unit == 0 {
 			return false
 		}
@@ -176,7 +214,7 @@ func (s *figureView) dragPoint(ev ui.InputEvent, b ui.Rect) bool {
 			}
 		}
 		return s.dragKey != ""
-	case ui.InputPointerMove:
+	case ui.PointerMove:
 		if s.dragKey == "" || unit == 0 {
 			return false
 		}
@@ -186,7 +224,7 @@ func (s *figureView) dragPoint(ev ui.InputEvent, b ui.Rect) bool {
 		s.positions[s.dragKey] = pt
 		s.redraw()
 		return true
-	case ui.InputPointerUp:
+	case ui.PointerRelease, ui.PointerCancel:
 		if s.dragKey == "" {
 			return false
 		}

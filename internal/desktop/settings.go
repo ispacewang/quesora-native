@@ -5,6 +5,7 @@ package desktop
 import (
 	"path/filepath"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/ispacewang/quesora-native/internal/buildinfo"
@@ -12,6 +13,9 @@ import (
 
 func (a *app) openSettings() {
 	a.settingsOpen = true
+	if a.settingsScroll != nil {
+		a.settingsScroll.ScrollTo(0, 0)
+	}
 	if !a.backupBusy {
 		a.backupMessage = ""
 		a.backupError = false
@@ -78,33 +82,31 @@ func (a *app) openDataFolder() {
 	}()
 }
 
-func settingRow(c *ui.Context, label, description string, active bool, toggle func()) {
-	t := c.Theme()
-	ui.Row(c.Key(label)).FillWidth().Gap(16).AlignItems(ui.Center).Children(func() {
-		ui.Column(c).Grow(1).MinWidth(0).Gap(4).Children(func() {
-			ui.Text(c, label).FontSize(13).FontWeight(500)
-			ui.Text(c, description).FillWidth().FontSize(11).LineHeight(1.5).TextColor(t.TextMuted)
+func settingRow(label, description string, active bool, toggle func()) {
+	ui.Row().Key(label).Style(s.Width(s.Fill), s.Gap(16), s.Align(s.Center)).Children(func() {
+		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(4)).Children(func() {
+			ui.Text(label).Style(s.FontSize(13), s.FontWeight(500))
+			ui.Text(description).Style(s.Width(s.Fill), s.FontSize(11), s.LineHeight(1.5), s.TextColor(s.Palette.TextMuted))
 		})
 		text, style := "已关闭", outlineButton
 		if active {
 			text, style = "已开启", primaryButton
 		}
-		control(c, "toggle", text, nil, style, toggle).Label("设置：" + label).Width(72).Shrink(0)
+		control("toggle", text, nil, style, toggle).Label("设置："+label).Style(s.Width(72), s.NoShrink(true))
 	})
 }
 
 // aiFeatureSettings puts the global switch ahead of the scrollable learning options.
-func (a *app) aiFeatureSettings(c *ui.Context) {
-	t := c.Theme()
+func (a *app) aiFeatureSettings() {
 	if a.macOS {
-		ui.Text(c, "AI 功能将在接入 macOS 钥匙串后开放。").FontSize(12).TextColor(t.TextMuted)
+		ui.Text("AI 功能将在接入 macOS 钥匙串后开放。").Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
 		return
 	}
-	ui.Column(c.Key("ai-feature")).FillWidth().Gap(6).Children(func() {
-		ui.Row(c).FillWidth().Gap(8).Wrap().AlignItems(ui.Center).Children(func() {
-			ui.Text(c, "AI 功能（Beta）").FontSize(13).FontWeight(500)
-			ui.Spacer(c)
-			control(c, "ai-config", "配置服务商", nil, ghostButton, func() {
+	ui.Column().Key("ai-feature").Style(s.Width(s.Fill), s.Gap(6)).Children(func() {
+		ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Wrap(true), s.Align(s.Center)).Children(func() {
+			ui.Text("AI 功能（Beta）").Style(s.FontSize(13), s.FontWeight(500))
+			ui.Spacer()
+			control("ai-config", "配置服务商", nil, ghostButton, func() {
 				if a.exam == nil {
 					a.settingsOpen = false
 					a.openAI("settings")
@@ -114,72 +116,71 @@ func (a *app) aiFeatureSettings(c *ui.Context) {
 			if a.ai.Config.Enabled {
 				label = "关闭 AI"
 			}
-			control(c, "ai-toggle", label, nil, outlineButton, a.toggleAIFeatures).
+			control("ai-toggle", label, nil, outlineButton, a.toggleAIFeatures).
 				Disabled(a.ai.Saving || a.aiConfigWriting())
 		})
 		if a.ai.Task == "toggle" && (a.ai.Busy || a.ai.Error) {
-			color := t.TextMuted
+			color := s.Palette.TextMuted
 			if a.ai.Error {
-				color = t.Danger
+				color = s.Palette.Danger
 			}
-			ui.Text(c, a.ai.Message).FillWidth().FontSize(11).TextColor(color)
+			ui.Text(a.ai.Message).Style(s.Width(s.Fill), s.FontSize(11), s.TextColor(color))
 		}
 	})
 }
 
 // settingsDialog 固定底部关闭操作，正文独立滚动，使最小窗口仍可到达全部数据操作。
-func (a *app) settingsDialog(c *ui.Context) {
-	t := c.Theme()
-	_, height := c.Size()
-	nativeModal(c.Key("settings-dialog"), &a.settingsOpen, func() {
-		ui.Column(c).FillWidth().Padding(20, 24).Gap(4).Children(func() {
-			ui.Text(c, "设置与数据").FontSize(18).FontWeight(600)
-			ui.Text(c, "Quesora Native · v"+buildinfo.Version).FontSize(11).TextColor(t.TextMuted)
+func (a *app) settingsDialog() {
+	_, height := contextDimensions()
+	nativeModal(&a.settingsOpen, a.restoreBusy || a.updates.installing, func() {
+		ui.Column().Style(s.Width(s.Fill), s.Padding(20, 24), s.Gap(4)).Children(func() {
+			ui.Text("设置与数据").Focusable().AutoFocus().Style(s.FontSize(18), s.FontWeight(600))
+			ui.Text("Quesora Native · v"+buildinfo.Version).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted))
 		})
-		ui.Scroll(c.Key("settings-scroll")).FillWidth().MaxHeight(max(120, height-210)).Children(func() {
-			ui.Column(c).FillWidth().Padding(0, 24, 20).Gap(20).Children(func() {
-				a.aiFeatureSettings(c)
-				line(c)
-				ui.Text(c, "外观与学习").FontSize(11).FontWeight(600).TextColor(t.TextMuted)
-				a.appearanceSettings(c)
-				a.cornerSettings(c)
-				settingRow(c, "重新作答", "重新进入已答题时隐藏旧答案，提交后更新记录。", a.repeatPractice, a.toggleRepeatPractice)
-				settingRow(c, "随机题序", "本轮随机排列题目，一轮内不重复。", a.random, a.toggleRandom)
-				settingRow(c, "速刷", quickModeHint, a.quick, a.toggleQuick)
-				settingRow(c, "速刷答错时停留", "答错后读解析或写备注，按空格继续。", a.quickPauseWrong, func() { a.quickPauseWrong = !a.quickPauseWrong; a.persistPreferences() })
-				settingRow(c, "打乱选项", "随机调整选择题的选项顺序。", a.shuffle, a.toggleShuffle)
-				line(c)
-				a.updateSection(c)
-				line(c)
-				a.shareSettings(c)
-				ui.Text(c, "数据与备份").FontSize(11).FontWeight(600).TextColor(t.TextMuted)
-				ui.Text(c, "题库、答题记录、已保存的考试和学习设置会一起备份。").FillWidth().FontSize(12).LineHeight(1.6)
+		ui.ScrollView().Key("settings-scroll").TrackScroll(a.settingsScroll).Style(s.Width(s.Fill), s.MaxHeight(max(120, height-210))).Children(func() {
+			ui.Column().Style(s.Width(s.Fill), s.Gap(20)).Style(s.Padding(0, 24, 20)).Children(func() {
+				a.aiFeatureSettings()
+				line()
+				ui.Text("外观与学习").Style(s.FontSize(11), s.FontWeight(600), s.TextColor(s.Palette.TextMuted))
+				a.appearanceSettings()
+				a.cornerSettings()
+				settingRow("重新作答", "重新进入已答题时隐藏旧答案，提交后更新记录。", a.repeatPractice, a.toggleRepeatPractice)
+				settingRow("随机题序", "本轮随机排列题目，一轮内不重复。", a.random, a.toggleRandom)
+				settingRow("速刷", quickModeHint, a.quick, a.toggleQuick)
+				settingRow("速刷答错时停留", "答错后读解析或写备注，按空格继续。", a.quickPauseWrong, func() { a.quickPauseWrong = !a.quickPauseWrong; a.persistPreferences() })
+				settingRow("打乱选项", "随机调整选择题的选项顺序。", a.shuffle, a.toggleShuffle)
+				line()
+				a.updateSection()
+				line()
+				a.shareSettings()
+				ui.Text("数据与备份").Style(s.FontSize(11), s.FontWeight(600), s.TextColor(s.Palette.TextMuted))
+				ui.Text("题库、答题记录、已保存的考试和学习设置会一起备份。").Style(s.Width(s.Fill), s.FontSize(12), s.LineHeight(1.6))
 				if a.store != nil {
-					ui.Text(c, filepath.Dir(a.store.path())).Label("当前数据目录").FillWidth().FontSize(11).TextColor(t.TextMuted).Selectable()
+					ui.Text(filepath.Dir(a.store.path())).Label("当前数据目录").Style(s.Width(s.Fill), s.FontSize(11), s.TextColor(s.Palette.TextMuted)).Selectable()
 				} else {
-					ui.Text(c, "数据目录暂不可用，请检查启动时的错误提示。").FillWidth().FontSize(12).TextColor(t.Danger)
+					ui.Text("数据目录暂不可用，请检查启动时的错误提示。").Style(s.Width(s.Fill), s.FontSize(12), s.TextColor(s.Palette.Danger))
 				}
-				ui.Row(c).FillWidth().Gap(8).Wrap().Children(func() {
-					control(c, "folder", "打开数据目录", bookIcon, outlineButton, a.openDataFolder).Label("打开数据目录").Disabled(a.store == nil || a.showDataFolder == nil)
+				ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Wrap(true)).Children(func() {
+					control("folder", "打开数据目录", bookIcon, outlineButton, a.openDataFolder).Label("打开数据目录").Disabled(a.store == nil || a.showDataFolder == nil)
 					text := "备份全部数据"
 					if a.backupBusy {
 						text = "正在备份…"
 					}
-					control(c, "backup", text, downloadIcon, primaryButton, a.backupData).Label("备份全部数据").Disabled(a.store == nil || a.backupBusy || a.importBusy || a.restoreBusy)
-					control(c, "restore", "从备份恢复…", historyIcon, outlineButton, a.chooseRestoreBackup).Label("从备份恢复").Disabled(a.store == nil || a.restoreBusy || a.restorePicking || a.backupBusy || a.importBusy || a.exam != nil || a.ai.Busy || a.ai.Saving)
+					control("backup", text, downloadIcon, primaryButton, a.backupData).Label("备份全部数据").Disabled(a.store == nil || a.backupBusy || a.importBusy || a.restoreBusy)
+					control("restore", "从备份恢复…", historyIcon, outlineButton, a.chooseRestoreBackup).Label("从备份恢复").Disabled(a.store == nil || a.restoreBusy || a.restorePicking || a.backupBusy || a.importBusy || a.exam != nil || a.ai.Busy || a.ai.Saving)
 				})
 				if a.backupMessage != "" {
-					color := t.TextMuted
+					color := s.Palette.TextMuted
 					if a.backupError {
-						color = t.Danger
+						color = s.Palette.Danger
 					}
-					ui.Text(c, a.backupMessage).FillWidth().FontSize(12).LineHeight(1.5).TextColor(color).Selectable()
+					ui.Text(a.backupMessage).Style(s.Width(s.Fill), s.FontSize(12), s.LineHeight(1.5), s.TextColor(color)).Selectable()
 				}
-				control(c, "reset", "重置练习记录…", nil, ghostButton, func() { a.settingsOpen = false; a.resetPracticeOpen = true }).TextColor(t.Danger).Disabled(a.store == nil || a.backupBusy || a.importBusy || a.exam != nil || a.ai.Busy || a.ai.Saving)
+				control("reset", "重置练习记录…", nil, ghostButton, func() { a.settingsOpen = false; a.resetPracticeOpen = true }).Style(s.TextColor(s.Palette.Danger)).Disabled(a.store == nil || a.backupBusy || a.importBusy || a.exam != nil || a.ai.Busy || a.ai.Saving)
 			})
 		})
-		ui.Row(c).FillWidth().Padding(16, 24).BorderWidth(1, 0, 0, 0).BorderColor(t.Border).Justify(ui.End).Children(func() {
-			control(c, "close", "完成", nil, outlineButton, func() { a.settingsOpen = false }).Label("关闭设置").Height(32)
+		ui.Row().Style(s.Width(s.Fill), s.Padding(16, 24), s.BorderColor(s.Palette.Border), s.Justify(s.End), s.BorderWidth(1, 0, 0, 0)).Children(func() {
+			control("close", "完成", nil, outlineButton, func() { a.settingsOpen = false }).Label("关闭设置").Style(s.Height(32))
 		})
-	}).Width(520).Padding(0).Gap(0).Disabled(a.restoreBusy || a.updates.installing)
+	}, s.Width(520), s.Padding(0), s.Gap(0))
 }

@@ -95,11 +95,13 @@ func TestMistakeNoteEditorPersistsAndExports(t *testing.T) {
 	a.answers = got
 	a.navigate(1)
 	a.navigate(0)
+	a.refreshView()
 	tt.Frame()
 	if !tt.HasText("负数乘法要改变不等号方向") {
 		t.Fatal("note unavailable after revisiting")
 	}
 	a.quick = true
+	a.refreshView()
 	tt.Frame()
 	if _, ok := tt.Find("错题备注"); ok {
 		t.Fatal("note editor should follow the original non-quick practice layout")
@@ -229,7 +231,7 @@ func TestMistakeNoteSnapshotsStayIndependent(t *testing.T) {
 	if !strings.Contains(string(raw), "snapshot note") || strings.Contains(string(raw), "new note") || a.savedWrong {
 		t.Fatal("editing changed saved snapshot")
 	}
-	tt := ui.NewTester(func(c *ui.Context) { reviewQuestion(c, q, history[0].Mistakes[0].Response, false, 0) }, 800, 1100)
+	tt := ui.NewTester(func() { reviewQuestion(q, history[0].Mistakes[0].Response, false, 0) }, 800, 1100)
 	if !tt.HasText("snapshot note") {
 		t.Fatal("saved history omitted note")
 	}
@@ -239,7 +241,7 @@ func TestMistakeNoteEditorReachableAtMinimumSize(t *testing.T) {
 	a, _, updates := mistakeNoteFixture(t)
 	a.leftOpen, a.rightOpen = false, false
 	tt := ui.NewTester(a.view, 800, 500)
-	tt.Scroll(400, 350, 0, 1200)
+	tt.Scroll(ui.Point{X: 400, Y: 350}, 0, 1200)
 	click(t, tt, "错题备注")
 	tt.Type("窄窗口备注")
 	click(t, tt, "保存备注")

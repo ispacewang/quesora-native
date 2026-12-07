@@ -2,7 +2,10 @@
 
 package desktop
 
-import "github.com/egoist/mygo/ui"
+import (
+	"github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+)
 
 func svgIcon(paths string) *ui.SVG {
 	return ui.MustParseSVG([]byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">` + paths + `</svg>`))
@@ -33,4 +36,6 @@ var (
 	eyeIcon      = svgIcon(`<path d="M2 12s4-8 10-8 10 8 10 8-4 8-10 8S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>`)
 )
 
-func icon(c *ui.Context, s *ui.SVG, size float32) { ui.Icon(c, s).Size(size, size).Shrink(0) }
+func icon(s *ui.SVG, size float32) {
+	ui.Icon(s).Style(style.Width(size), style.Height(size)).Style(style.NoShrink(true))
+}

@@ -3,6 +3,7 @@ package desktop
 import (
 	"fmt"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/ispacewang/quesora-native/internal/domain"
 )
@@ -41,61 +42,62 @@ func (s *examRetry) grade() {
 	s.graded = true
 }
 
-func (a *app) examRetryHeader(c *ui.Context, e *examSession) {
-	ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(8).Children(func() {
-		ui.Text(c, "错题回顾").FontSize(15).FontWeight(600)
-		ui.Spacer(c)
-		control(c, "retry-paper", fmt.Sprintf("重练这 %d 题", len(e.Questions)-e.Correct), nil, outlineButton, func() {
+func (a *app) examRetryHeader(e *examSession) {
+	ui.Row().Style(style.Width(style.Fill), style.Align(style.Center), style.Gap(8)).Children(func() {
+		ui.Text("错题回顾").Style(style.FontSize(15), style.FontWeight(600))
+		ui.Spacer()
+		control("retry-paper", fmt.Sprintf("重练这 %d 题", len(e.Questions)-e.Correct), nil, outlineButton, func() {
 			a.retry = newExamRetry(e)
 			a.retryOpen = true
 		}).Disabled(a.exam != nil && !a.exam.Submitted)
 	})
 }
 
-func (a *app) examRetryDialog(c *ui.Context) {
+func (a *app) examRetryDialog() {
 	if !a.retryOpen {
 		a.retry = nil
 		return
 	}
 	s := a.retry
-	_, h := c.Size()
-	nativeModal(c.Key("exam-retry"), &a.retryOpen, func() {
+	_, h := contextDimensions()
+	nativeModal(&a.retryOpen, false, func() {
 		e := &s.paper
-		ui.Text(c, "本场错题重练").FontSize(18).FontWeight(600)
+		ui.Text("本场错题重练").Style(style.FontSize(18), style.FontWeight(600))
 		if e.Current >= len(e.Questions) {
-			ui.Text(c, fmt.Sprintf("本次已改正 %d/%d 题", s.corrected, len(e.Questions))).FontSize(16)
-			control(c, "done", "完成重练", nil, primaryButton, func() { a.retryOpen = false }).AlignSelf(ui.End)
+			ui.Textf("本次已改正 %d/%d 题", s.corrected, len(e.Questions)).Style(style.FontSize(16))
+			control("done", "完成重练", nil, primaryButton, func() { a.retryOpen = false }).Style(style.AlignSelf(style.End))
 			return
 		}
 		q := e.Questions[e.Current]
-		ui.Text(c, fmt.Sprintf("%d/%d · 原卷第 %d 题 · %s", e.Current+1, len(e.Questions), s.numbers[e.Current], q.Kind)).FontSize(12)
-		ui.Scroll(c.Key(fmt.Sprintf("retry-body-%d-%t", e.Current, s.graded))).FillWidth().MaxHeight(max(100, h-250)).Children(func() {
-			ui.Column(c).FillWidth().Gap(12).Children(func() {
+		answered := ui.NewSignal(e.answered(e.Current))
+		ui.Textf("%d/%d · 原卷第 %d 题 · %s", e.Current+1, len(e.Questions), s.numbers[e.Current], q.Kind).Style(style.FontSize(12))
+		ui.ScrollView().Key(fmt.Sprintf("retry-body-%d-%t", e.Current, s.graded)).Style(style.Width(style.Fill), style.MaxHeight(max(100, h-250))).Children(func() {
+			ui.Column().Style(style.Width(style.Fill), style.Gap(12)).Children(func() {
 				if s.graded {
 					verdict := "还需巩固"
 					if e.Responses[e.Current].Correct {
 						verdict = "已改正"
 					}
-					ui.Text(c, verdict).FontSize(15).FontWeight(600)
-					reviewQuestion(c, q, e.Responses[e.Current], false, s.numbers[e.Current])
+					ui.Text(verdict).Style(style.FontSize(15), style.FontWeight(600))
+					reviewQuestion(q, e.Responses[e.Current], false, s.numbers[e.Current])
 				} else {
-					mathText(c, q.Prompt, 16, c.Theme().Text).FillWidth().FontWeight(600)
-					questionDiagram(c, q, false)
-					examAnswerEditor(c, e, func() {})
+					mathText(q.Prompt, 16, style.Palette.Text).Style(style.Width(style.Fill), style.FontWeight(600))
+					questionDiagram(q, false)
+					examAnswerEditor(e, func() { answered.Set(e.answered(e.Current)) })
 				}
 			})
 		})
-		ui.Row(c).FillWidth().Justify(ui.End).Gap(8).Children(func() {
-			control(c, "back", "返回记录", nil, outlineButton, func() { a.retryOpen = false })
+		ui.Row().Style(style.Width(style.Fill), style.Justify(style.End), style.Gap(8)).Children(func() {
+			control("back", "返回记录", nil, outlineButton, func() { a.retryOpen = false })
 			if s.graded {
 				label := "下一道错题"
 				if e.Current+1 == len(e.Questions) {
 					label = "查看重练结果"
 				}
-				control(c, "next", label, nil, primaryButton, func() { e.Current++; e.preview = false; s.graded = false })
+				control("next", label, nil, primaryButton, func() { e.Current++; e.preview = false; s.graded = false })
 			} else {
-				control(c, "grade", "提交重练答案", nil, primaryButton, s.grade).Disabled(!e.answered(e.Current))
+				control("grade", "提交重练答案", nil, primaryButton, s.grade).Disabled(func() bool { return !answered.Get() })
 			}
 		})
-	}).Width(680)
+	}, style.Width(680))
 }

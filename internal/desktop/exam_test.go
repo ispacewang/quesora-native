@@ -73,7 +73,7 @@ func TestExamImportantRuleKeepsActualCorrectCount(t *testing.T) {
 }
 func TestExamUIFlow(t *testing.T) {
 	a := newApp()
-	tt := ui.NewTester(a.view, 1450, 800)
+	tt := ui.NewTesterWith(a.view, 1450, 800, ui.TesterOptions{Now: time.Now()})
 	click(t, tt, "考试")
 	a.examForm.Counts[3] = 10
 	a.examForm.Counts[4] = 10
@@ -91,6 +91,7 @@ func TestExamUIFlow(t *testing.T) {
 	}
 	for i, q := range a.exam.Questions {
 		a.exam.Current = i
+		a.refreshView()
 		tt.Frame()
 		if domain.IsTextQuestion(q) {
 			click(t, tt, "考试填写答案")
@@ -121,7 +122,7 @@ func TestExamUIFlow(t *testing.T) {
 func TestImportantAnimationDoesNotBlockAnswers(t *testing.T) {
 	a := newApp()
 	a.starred["m1"] = true
-	tt := ui.NewTester(a.view, 1450, 860)
+	tt := ui.NewTesterWith(a.view, 1450, 860, ui.TesterOptions{Now: time.Now()})
 	r, _ := tt.Find("B. 0")
 	click(t, tt, "B. 0")
 	if a.chosen != 2 {
@@ -175,7 +176,7 @@ func TestExamLayoutsAndHistoryDrawer(t *testing.T) {
 	for _, size := range [][2]int{{800, 500}, {1000, 680}, {1450, 800}} {
 		a := newApp()
 		a.exam = examFixture(t)
-		tt := ui.NewTester(a.view, size[0], size[1])
+		tt := ui.NewTesterWith(a.view, float32(size[0]), float32(size[1]), ui.TesterOptions{Now: time.Now()})
 		for _, label := range []string{"考试倒计时", "标记疑题", "考试第1题"} {
 			r, ok := tt.Find(label)
 			if !ok || r.W <= 0 || r.X < 0 || r.X+r.W > float32(size[0])+1 {
@@ -183,6 +184,7 @@ func TestExamLayoutsAndHistoryDrawer(t *testing.T) {
 			}
 		}
 		a.exam.submit(time.Now())
+		a.refreshView()
 		tt.Frame()
 		click(t, tt, "保存成绩")
 		if a.exam.Saved {
@@ -195,7 +197,7 @@ func TestExamLayoutsAndHistoryDrawer(t *testing.T) {
 	e.submit(time.Now())
 	e.Saved = true
 	a.history = []historyRecord{{Key: "exam:test", Exam: e}, {Key: "mistake-book:test", Mistakes: []savedMistake{{e.Questions[0], e.Responses[0]}}}}
-	tt := ui.NewTester(a.view, 1450, 800)
+	tt := ui.NewTesterWith(a.view, 1450, 800, ui.TesterOptions{Now: time.Now()})
 	click(t, tt, "展开记录：exam:test")
 	tt.Frame()
 	click(t, tt, "关闭我的")

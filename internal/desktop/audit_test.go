@@ -74,7 +74,7 @@ func TestEmptyWrongBookButtonsDoNothing(t *testing.T) {
 		t.Fatal("export control missing")
 	}
 	// Named clicks now require an enabled input target in MyGo 0.10.
-	tt.ClickAt(r.X+r.W/2, r.Y+r.H/2)
+	tt.ClickAt(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2})
 	if a.exportOpen {
 		t.Fatal("empty wrong export opened")
 	}
@@ -97,6 +97,7 @@ func TestExamSetupSummaryAndValidation(t *testing.T) {
 		t.Fatal("missing actual paper explanation")
 	}
 	a.examForm.Counts = [5]float64{}
+	a.refreshView()
 	tt.Frame()
 	if !tt.HasText("请至少设置一种题型的数量。") {
 		t.Fatal("zero selection has no explanation")
@@ -106,6 +107,7 @@ func TestExamSetupSummaryAndValidation(t *testing.T) {
 		t.Fatal("empty paper started")
 	}
 	a.examForm.Counts[0] = math.NaN()
+	a.refreshView()
 	tt.Frame()
 	if !tt.HasText("单选题数量应为 0–100 的整数") {
 		t.Fatal("invalid number hidden")

@@ -5,66 +5,69 @@ package desktop
 import (
 	"fmt"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
-func (a *app) panelToggle(c *ui.Context, left bool) {
-	t := c.Theme()
+func (a *app) panelToggle(left bool) {
 	good, bad := a.counts()
 	if !left {
 		bad = a.wrongCountForCurrentBank()
 	}
-	width, _ := c.Size()
+	width, _ := contextDimensions()
 	leftVisible, rightVisible := a.visiblePanels(width)
 	key, label, open := "toggle-wrong", "错题本", rightVisible
 	if left {
 		key, label, open = "toggle-stats", "统计", leftVisible
 	}
-	radius := cornerRadius(c, 34)
-	button := ui.ButtonBase(c.Key(key)).Height(34).Radius(radius).Padding(8, 12).Border(1, t.Border.Alpha(.6)).Background(ui.Transparent).Shadow(0, 2, 4, 0, ui.RGBA(0, 0, 0, .08)).OnClick(func() {
+	radius := cornerRadius(34)
+	button := ui.ButtonBase().Key(key).Style(s.Height(34), s.Radius(radius), s.Padding(8, 12), s.BorderWidth(1), s.BorderColor(s.Palette.Border.Alpha(.6)), s.Background(s.Transparent), s.Shadow(s.BoxShadow{X: 0, Y: 2, Blur: 4, Spread: 0, Color: s.RGBA(0, 0, 0, .08)})).OnClick(afterViewChange(func() {
 		a.togglePanel(width, left)
-	})
+	}))
 	if left {
 		button.Label("切换统计面板")
 	} else {
 		button.Label("切换错题面板")
 	}
 	if open {
-		button.BorderColor(t.Accent.Alpha(.4))
+		button.Style(s.BorderColor(s.Palette.Accent.Alpha(.4)))
 	}
-	if button.Hovered() {
-		button.BorderColor(t.Accent.Alpha(.4))
-	}
-	tint := t.Background.Alpha(.86)
-	if button.Hovered() {
-		tint = t.Surface.Alpha(.9)
-	}
+	button.Style(s.Hover(s.BorderColor(s.Palette.Accent.Alpha(.4))))
+	tint := ui.NewSignal(s.Palette.Background.Alpha(.86))
+	button.OnHover(func(over bool) {
+		color := s.Palette.Background.Alpha(.86)
+		if over {
+			color = s.Palette.Surface.Alpha(.9)
+		}
+		tint.Set(color)
+		button.Repaint()
+	})
 	button.Draw(func(p *ui.Painter, r ui.Rect) {
 		surface := ui.Rect{X: r.X + 1, Y: r.Y + 1, W: r.W - 2, H: r.H - 2}
-		p.Clip(surface, max(0, radius-1), func() { paintFrostedSurface(p, surface, tint) })
+		p.Clip(surface, max(0, radius-1), func() { paintFrostedSurface(p, surface, tint.Peek()) })
 	})
 	button.Children(func() {
-		ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
+		ui.Row().Style(s.Gap(6), s.Align(s.Center)).Children(func() {
 			if left {
 				symbol := rightIcon
 				if open {
 					symbol = leftIcon
 				}
-				icon(c, symbol, 12)
+				icon(symbol, 12)
 			}
-			ui.Text(c, label).FontSize(12).FontWeight(500)
+			ui.Text(label).Style(s.FontSize(12), s.FontWeight(500))
 			if left && good+bad > 0 {
-				ui.Text(c, fmt.Sprintf("%d/%d", good, good+bad)).FontSize(10).TextColor(t.TextMuted)
+				ui.Textf("%d/%d", good, good+bad).Style(s.FontSize(10), s.TextColor(s.Palette.TextMuted))
 			}
 			if !left {
 				if bad > 0 {
-					ui.Text(c, fmt.Sprint(bad)).FontSize(10).TextColor(t.Danger)
+					ui.Text(fmt.Sprint(bad)).Style(s.FontSize(10), s.TextColor(s.Palette.Danger))
 				}
 				symbol := leftIcon
 				if open {
 					symbol = rightIcon
 				}
-				icon(c, symbol, 12)
+				icon(symbol, 12)
 			}
 		})
 	})

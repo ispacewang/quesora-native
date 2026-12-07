@@ -313,7 +313,7 @@ func TestAIGenerationProviderPickerKeepsFooterAccessible(t *testing.T) {
 	for _, height := range []float32{500, 600} {
 		a, _ := generationTestApp(t, 1)
 		a.openAI("generate")
-		tt := ui.NewTester(a.view, 800, int(height))
+		tt := ui.NewTester(a.view, 800, height)
 		for _, label := range []string{"生成AI题库预览", "关闭AI助手", "配置出题服务商"} {
 			bounds, ok := tt.Find(label)
 			if !ok || bounds.Y < 0 || bounds.Y+bounds.H > height {

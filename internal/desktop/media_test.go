@@ -71,12 +71,12 @@ func TestMediaDiagramAndShareActionsAreReachable(t *testing.T) {
 	if _, ok := tt.Find("题目配图"); !ok {
 		t.Fatal("question diagram missing")
 	}
-	tt.Scroll(550, 490, 0, 300)
+	tt.Scroll(ui.Point{X: 550, Y: 490}, 0, 300)
 	click(t, tt, "放大配图")
 	if _, ok := tt.Find("左移配图"); !ok {
 		t.Fatal("pan controls missing when zoomed")
 	}
-	tt.Scroll(570, 480, 0, -1000)
+	tt.Scroll(ui.Point{X: 570, Y: 480}, 0, -1000)
 	click(t, tt, "分享题目")
 	select {
 	case fn := <-updates:
@@ -127,7 +127,7 @@ func TestPaperAndAnswersIncludeFormulaAndDiagramImages(t *testing.T) {
 
 func TestPointDragFromQuestionCanvas(t *testing.T) {
 	q := domain.Question{ID: "movable", Meta: map[string]any{"diagram": json.RawMessage(`{"axis":false,"elements":[{"type":"point","attrs":[0,0],"opts":{"name":"A"}}]}`)}}
-	tt := ui.NewTester(func(c *ui.Context) { questionDiagram(c, q, true) }, 640, 540)
+	tt := ui.NewTester(func() { questionDiagram(q, true) }, 640, 540)
 	r, ok := tt.Find("拖动几何点")
 	if !ok {
 		t.Fatal("no active canvas")
@@ -146,9 +146,9 @@ func TestPointDragFromQuestionCanvas(t *testing.T) {
 		return pix
 	}
 	before := sample()
-	tt.Press(x, y)
-	tt.Move(x+55, y+30)
-	tt.Release(x+55, y+30)
+	tt.Press(ui.Point{X: x, Y: y}, 0)
+	tt.MoveTo(ui.Point{X: x + 55, Y: y + 30})
+	tt.Release(ui.Point{X: x + 55, Y: y + 30})
 	tt.Frame()
 	if bytes.Equal(before, sample()) {
 		t.Fatal("drag did not move the point")

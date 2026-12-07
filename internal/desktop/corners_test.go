@@ -37,7 +37,7 @@ func TestCornerStyleSwitchPersistsAndRestores(t *testing.T) {
 	next.openSettings()
 	nt := ui.NewTester(next.view, 800, 500)
 	// This remains reachable at the supported minimum window size.
-	nt.Scroll(400, 300, 0, 180)
+	nt.Scroll(ui.Point{X: 400, Y: 300}, 0, 180)
 	click(t, nt, "边角：直角")
 	raw, _ = json.Marshal(next.preferences())
 	json.Unmarshal(raw, &p)
@@ -79,6 +79,7 @@ func TestRoundedQuestionCornersDoNotReflow(t *testing.T) {
 		}
 	}
 	a.setRounded(true)
+	a.refreshView()
 	tt.Frame()
 	after, _ := tt.Find("A. −1")
 	if before != after {

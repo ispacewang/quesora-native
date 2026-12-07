@@ -4,8 +4,6 @@ package desktop
 import (
 	"time"
 
-	"github.com/egoist/mygo/ui"
-
 	"github.com/ispacewang/quesora-native/internal/domain"
 )
 
@@ -43,7 +41,6 @@ type practiceState struct {
 	quickFeedbackPending bool
 	quickAdvanceAt       time.Time
 	practiceRevision     uint64
-	answerHandle         ui.Handle
 	importantMotion      importantMotion
 	filters              map[string]bool
 	importantOnly        bool
