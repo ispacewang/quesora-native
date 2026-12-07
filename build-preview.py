@@ -59,7 +59,7 @@ def build(stage, distribution, version, env, installer=False, iscc=None):
     for name in ("testdata", "third_party", "resources"):
         shutil.copytree(ROOT / name, stage / name)
     # Resize the complete artwork directly for every DPI size; resource packaging must not resize these frames.
-    run(["go", "run", "./qa/icons", stage / "resources/icon-source.png", stage / "resources/icon.png", stage / "internal/assets/resources/app-icon.png", stage / "resources/icon-frames"], ROOT, env)
+    run(["go", "run", "./qa/icons", stage / "resources/Quesora.icon/Assets/icon-source.png", stage / "resources/icon.png", stage / "internal/assets/resources/app-icon.png", stage / "resources/icon-frames"], ROOT, env)
     gofiles = sorted((stage / "cmd").rglob("*.go")) + sorted((stage / "internal").rglob("*.go"))
     unformatted = run(["gofmt", "-l", *gofiles], stage, env, capture=True).stdout.strip()
     if unformatted:

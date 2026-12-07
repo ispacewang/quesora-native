@@ -28,14 +28,14 @@ func (a *app) openMainWindow() {
 		disposeToolbar = attachMacToolbar(a, win)
 		a.macToolbar = disposeToolbar != nil
 	}
-	iconPNG, err := nativeAssets.ReadFile("resources/app-icon.png")
-	if err == nil {
-		err = win.SetIcon(iconPNG)
-	}
-	if err != nil {
-		log.Print("设置窗口图标失败：", err)
-	}
 	if !a.macOS {
+		iconPNG, err := nativeAssets.ReadFile("resources/app-icon.png")
+		if err == nil {
+			err = win.SetIcon(iconPNG)
+		}
+		if err != nil {
+			log.Print("设置窗口图标失败：", err)
+		}
 		a.dispatch = win.Update
 	}
 	a.configureShare(win)

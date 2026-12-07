@@ -4,5 +4,9 @@
   "version": "0.1.3-preview.1",
   "out": "build",
   "icon": "resources/icon.png",
+  "resourcesExclude": ["Quesora.icon"],
+  "macos": {
+    "icon": "resources/Quesora.icon"
+  },
   "main": "./cmd/quesora"
 }
