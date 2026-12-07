@@ -29,6 +29,7 @@ jobs:
           go mod download
           go mod verify
           go test -count=1 ./...
+          QUESORA_APPKIT_TEST=1 go test -count=1 -timeout=1m ./internal/desktop -run '^TestAppKitStandardWindowAndToolbar$' -v
           go tool mygo vet .
       - name: Include distribution licenses
         run: |

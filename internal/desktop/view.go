@@ -36,22 +36,26 @@ func (a *app) view(c *ui.Context) {
 	}
 	c.Root().Background(bg)
 	ui.Column(c.Key("app-shell")).Fill().Background(bg).Disabled(a.restoreBusy || a.updates.installing || a.wrongClearBusy || a.examDiscarding).Children(func() {
-		a.titlebar(c)
-		ui.Row(c.Key("toolbar")).Background(chromeBackground(c)).FillWidth().Height(toolbarHeight).Shrink(0).Padding(6, 16).BorderWidth(0, 0, 1, 0).BorderColor(t.Border.Alpha(.5)).AlignItems(ui.Center).Children(func() {
-			control(c, "help", "", helpIcon, ghostButton, func() { a.helpOpen = true }).Label("功能引导").TextColor(t.Text).Size(28, 28).Padding(0).Tooltip("功能引导")
-			control(c, "settings", "设置", settingsIcon, ghostButton, a.openSettings).Label("设置").TextColor(t.Text).Tooltip("学习设置与数据备份")
-			if a.exam == nil && a.bank != "" && !a.onlyWrong {
-				control(c, "browse-questions", "选题练习", bookIcon, ghostButton, a.openStudy).Tooltip("按知识点、关键词、试题编号或错题记录选题")
-			}
-			ui.Spacer(c)
-			if a.ai.Config.Enabled {
-				control(c, "ai-open", "AI · Beta", aiSparkIcon, ghostButton, func() { a.openAI("generate") }).Label("AI助手").TextColor(t.Text).Disabled(a.exam != nil || a.ai.Busy || a.ai.Saving)
-			}
-			ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-				control(c, "exam", "考试", plusIcon, primaryButton, a.openExamSetup).Disabled(a.exam != nil || a.ai.Busy || a.ai.Saving)
-				control(c, "history", "我的", historyIcon, ghostButton, a.openHistory).TextColor(t.Text).Tooltip("查看保存的考试成绩和错题本")
+		if !a.macOS {
+			a.titlebar(c)
+		}
+		if !a.macToolbar {
+			ui.Row(c.Key("toolbar")).Background(chromeBackground(c)).FillWidth().Height(toolbarHeight).Shrink(0).Padding(6, 16).BorderWidth(0, 0, 1, 0).BorderColor(t.Border.Alpha(.5)).AlignItems(ui.Center).Children(func() {
+				control(c, "help", "", helpIcon, ghostButton, func() { a.helpOpen = true }).Label("功能引导").TextColor(t.Text).Size(28, 28).Padding(0).Tooltip("功能引导")
+				control(c, "settings", "设置", settingsIcon, ghostButton, a.openSettings).Label("设置").TextColor(t.Text).Tooltip("学习设置与数据备份")
+				if a.exam == nil && a.bank != "" && !a.onlyWrong {
+					control(c, "browse-questions", "选题练习", bookIcon, ghostButton, a.openStudy).Tooltip("按知识点、关键词、试题编号或错题记录选题")
+				}
+				ui.Spacer(c)
+				if a.ai.Config.Enabled {
+					control(c, "ai-open", "AI · Beta", aiSparkIcon, ghostButton, func() { a.openAI("generate") }).Label("AI助手").TextColor(t.Text).Disabled(a.exam != nil || a.ai.Busy || a.ai.Saving)
+				}
+				ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
+					control(c, "exam", "考试", plusIcon, primaryButton, a.openExamSetup).Disabled(a.exam != nil || a.ai.Busy || a.ai.Saving)
+					control(c, "history", "我的", historyIcon, ghostButton, a.openHistory).TextColor(t.Text).Tooltip("查看保存的考试成绩和错题本")
+				})
 			})
-		})
+		}
 		if a.exam != nil {
 			a.examView(c)
 		} else {
@@ -119,16 +123,6 @@ func (a *app) titlebar(c *ui.Context) {
 	t := c.Theme()
 	bg := chromeBackground(c)
 	ui.Row(c.Key("title")).FillWidth().Height(titleHeight).Shrink(0).Background(bg).BorderWidth(0, 0, 1, 0).BorderColor(t.Border).AlignItems(ui.Center).DragWindow().Children(func() {
-		if a.macOS {
-			// AppKit supplies the traffic lights. Symmetric padding keeps the title
-			// centered and reserves the control area even at the minimum width.
-			inset := max(bar.Left, bar.Right) + 12
-			ui.Row(c).FillWidth().Padding(0, inset).Justify(ui.Center).AlignItems(ui.Center).Gap(8).Children(func() {
-				ui.Text(c, "Quesora").FontSize(14).FontWeight(600)
-				ui.Text(c, "v"+buildinfo.Version).Label("应用版本").FontSize(11).TextColor(t.TextMuted).SingleLine()
-			})
-			return
-		}
 		ui.Row(c).Padding(0, 0, 0, 12).Gap(10).AlignItems(ui.Center).Children(func() {
 			ui.Image(c, appIcon).Size(20, 20)
 			ui.Text(c, "Quesora").FontSize(14).FontWeight(600)

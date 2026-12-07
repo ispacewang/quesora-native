@@ -14,7 +14,7 @@ import (
 func (a *app) quiz(c *ui.Context) {
 	_, height := c.Size()
 	ui.Scroll(c.Key("quiz-scroll")).Fill().Children(func() {
-		ui.Column(c).FillWidth().MinHeight(max(0, height-titleHeight-toolbarHeight-practiceFooterHeight)).Padding(0, 0, 16, 0).Children(func() {
+		ui.Column(c).FillWidth().MinHeight(max(0, height-a.contentTitleHeight()-a.contentToolbarHeight()-practiceFooterHeight)).Padding(0, 0, 16, 0).Children(func() {
 			a.bankBar(c)
 			if a.studyScope != (studyFilter{}) {
 				ui.Row(c).FillWidth().Padding(4, 16).Gap(8).AlignItems(ui.Center).Children(func() {

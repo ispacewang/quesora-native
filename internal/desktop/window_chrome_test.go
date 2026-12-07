@@ -8,30 +8,30 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-func TestMacWindowOptionsAndTrafficLightClearance(t *testing.T) {
+func TestMacWindowUsesOnlySystemChrome(t *testing.T) {
 	a := newApp()
 	a.macOS = true
 	opts := a.windowOptions()
-	if opts.TitleBarStyle != mygo.TitleBarHiddenInset || opts.Frameless || opts.HideWindowButtons || opts.TrafficLightPosition == nil {
+	if opts.TitleBarStyle != mygo.TitleBarDefault || opts.Frameless || opts.HideWindowButtons || opts.TrafficLightPosition != nil {
 		t.Fatalf("native window controls must remain enabled: %+v", opts)
 	}
 	for _, width := range []int{800, 1450} {
-		for _, bar := range []ui.TitleBar{{Height: 44, Left: 82, Bottom: 29}, {}} {
-			tt := ui.NewTester(a.view, width, 500)
-			tt.SetTitleBar(bar)
-			version, found := tt.Find("应用版本")
-			if !found || version.X < bar.Left || version.Y+version.H > titleHeight {
-				t.Fatalf("title overlaps native controls: %+v, bar %+v", version, bar)
-			}
-			for _, label := range []string{"关闭窗口", "最小化", "最大化"} {
-				if _, found := tt.Find(label); found {
-					t.Fatalf("duplicate window control on macOS: %s", label)
-				}
-			}
-			if settings, ok := tt.Find("设置"); !ok || settings.Y < titleHeight {
-				t.Fatalf("toolbar is not below the title bar: %+v", settings)
+		a.macToolbar = true
+		tt := ui.NewTester(a.view, width, 500)
+		for _, label := range []string{"关闭窗口", "最小化", "最大化", "应用版本", "功能引导", "考试"} {
+			if _, found := tt.Find(label); found {
+				t.Fatalf("duplicate system chrome in macOS content: %s", label)
 			}
 		}
+		if tabs, ok := tt.Find("题库标签栏"); !ok || tabs.Y > 1 {
+			t.Fatalf("question bank should begin directly below system chrome: %+v", tabs)
+		}
+		a.historyOpen = true
+		tt.Frame()
+		if panel, ok := tt.Find("我的记录面板"); !ok || panel.Y < 0 || panel.Y+panel.H > 501 {
+			t.Fatalf("history drawer must fit native content bounds: %+v", panel)
+		}
+		a.historyOpen = false
 	}
 }
 
