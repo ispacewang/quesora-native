@@ -4,7 +4,6 @@ package desktop
 import (
 	"time"
 
-
 	"github.com/ispacewang/quesora-native/internal/domain"
 )
 
